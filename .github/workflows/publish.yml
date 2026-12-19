@@ -1,0 +1,36 @@
+name: Publish site to main
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: publish-site
+  cancel-in-progress: true
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Fetch and commit site files
+        run: |
+          if [ -f index.html ]; then
+            echo "index.html already present, nothing to do"
+            exit 0
+          fi
+          curl -L --fail --retry 3 -o "$RUNNER_TEMP/site.zip" "https://aka.doubaocdn.com/s/8AkVpjJP9q"
+          unzip -o "$RUNNER_TEMP/site.zip" index.html -d .
+          touch .nojekyll
+          ls -lh index.html
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add index.html .nojekyll
+          git commit -m "Publish StarGarden site"
+          git push origin main
