@@ -1,0 +1,33 @@
+name: Slim build
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - scripts/split.py
+      - .github/workflows/slim.yml
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Build slim site
+        run: |
+          if [ -f assets/model.bin ] && grep -q "assets/'+id+'.bin" index.html; then
+            echo "already built"
+            exit 0
+          fi
+          python3 scripts/split.py
+          touch .nojekyll
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add index.html assets .nojekyll
+          git commit -m "Slim build: externalize gesture assets"
+          git push origin main
