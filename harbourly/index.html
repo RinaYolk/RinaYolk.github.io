@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Harbourly | Hong Kong in 3 Days</title>
+<meta name="description" content="Ride the Star Ferry, taste dim sum and climb to the Peak on a three-day Hong Kong adventure with Harbourly. A student-designed tour with a demo booking experience.">
+<meta name="theme-color" content="#cbeaff">
+<link rel="icon" href="media/ding.svg"><link rel="preload" href="media/outfit.ttf" as="font" type="font/ttf" crossorigin>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<svg class="definitions" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+<symbol id="ticket" viewBox="0 0 24 24"><path d="M3 5h18v4a3 3 0 0 0 0 6v4H3v-4a3 3 0 0 0 0-6Z"/><path d="M15 5v2m0 4v2m0 4v2"/></symbol>
+<symbol id="calendar" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3" fill="#fff9ee"/><path d="M3 10h18M7 3v4m10-4v4M7 14h1m4 0h1m3 0h1m-10 3h1m4 0h1"/></symbol>
+<symbol id="cloud" viewBox="0 0 195 78"><path d="M19 74C-7 72-5 46 17 42c-3-25 29-37 46-21C79-12 133-1 131 35c9-9 29-7 35 9 28-4 39 30 12 30Z" fill="currentColor"/><path d="M9 69Q32 67 50 68T93 65Q124 60 140 64T189 66Q192 73 177 74H17Z" fill="#f9dcb877"/></symbol>
+<symbol id="bird" viewBox="0 0 52 22"><path d="M1 4q15-4 24 13Q35 0 50 3Q37 7 26 21 15 8 1 4" fill="currentColor"/></symbol>
+<symbol id="spark" viewBox="0 0 32 40"><path d="M16 0Q16 17 32 20Q16 22 16 40Q15 23 0 20Q15 16 16 0" fill="currentColor"/></symbol>
+<symbol id="close" viewBox="0 0 24 24"><path d="m5 5 14 14M19 5 5 19"/></symbol>
+<symbol id="chev" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
+<symbol id="people" viewBox="0 0 24 24"><circle cx="9" cy="7" r="4"/><path d="M2 21v-1a7 6 0 0 1 14 0v1m0-17q6 3 0 7m2 3q4 1 4 7"/></symbol>
+<symbol id="download" viewBox="0 0 24 24"><path d="M12 2v13m-5-5 5 5 5-5M4 16v5h16v-5"/></symbol>
+<symbol id="pin" viewBox="0 0 24 24"><path d="M20 10q0 5-8 12Q4 15 4 10a8 8 0 1 1 16 0"/><circle cx="12" cy="10" r="2.5"/></symbol>
+<symbol id="menu" viewBox="0 0 24 24"><path d="M3 6h18M3 12h18M3 18h18"/></symbol>
+</svg>
+<a class="srLink" href="#itinerary">Skip to itinerary</a>
+<header id="header"><nav aria-label="Main navigation">
+<a href="#home" class="brand" aria-label="Harbourly home"><span id="logoIcon"></span>Harbourly</a>
+<div class="navlinks" id="links"><a href="#home" class="active">Home</a><a href="#itinerary">Itinerary</a><a href="#included">What's included</a><a href="#faq">FAQs</a><button class="plain trips" data-trips><svg class="icon"><use href="#ticket"/></svg>My tickets</button></div>
+<button class="btn navy" data-book>Book now<svg class="icon"><use href="#ticket"/></svg></button>
+<button id="navtoggle" aria-expanded="false" aria-controls="links" aria-label="Open navigation"><svg class="icon"><use href="#menu"/></svg></button>
+</nav></header>
+<main>
+<section id="home" aria-label="An illustrated trip around Hong Kong">
+<div class="stage">
+<div class="sky" aria-hidden="true"><div id="dusk"></div><div id="midnight"></div><div class="sun"></div><div class="moon"></div>
+<svg class="cloud c1"><use href="#cloud"/></svg><svg class="cloud c2"><use href="#cloud"/></svg><svg class="cloud c3"><use href="#cloud"/></svg><svg class="cloud c4"><use href="#cloud"/></svg><svg class="cloud c5"><use href="#cloud"/></svg>
+<svg class="bird b1"><use href="#bird"/></svg><svg class="bird b2"><use href="#bird"/></svg><svg class="bird b3"><use href="#bird"/></svg>
+<div class="skybits"></div></div>
+<div class="world">
+<svg viewBox="0 0 1440 540" id="harbour" aria-hidden="true" stroke="#18274a" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" fill="none"></svg>
+<button class="ding" aria-label="Ring the tram bell"><img src="media/ding.svg" alt=""><span class="dingword">Ding ding!</span></button>
+</div>
+<div class="heroCopy"><div id="headWrap"><h1>Hop on,<br><span>Hong Kong<em>!</em></span></h1>
+<svg class="swoop" viewBox="0 0 300 24" aria-hidden="true"><path d="M3 21Q120-11 293 7Q308 10 287 12Q140 6 5 24Z" fill="#ffaf24"/></svg>
+</div>
+<p id="tagline">From the streets of Mong Kok to the top of Victoria Peak.</p>
+<button class="fare" data-book aria-label="Book the three-day, two-night tour at HK$2,380 per person"><svg class="icon"><use href="#calendar"/></svg><span>3 days, 2 nights</span><i></i><strong>HK$2,380</strong><span class="each"> / person</span></button>
+<div class="ride"><button id="roll"><span class="mouse"></span><span id="scrollCopy">Scroll to explore</span></button><button id="skip">Skip intro</button></div>
+</div>
+<div class="stack" role="region" aria-label="Hong Kong photo postcards"><div id="photos"></div>
+<div class="photoNav"><button aria-label="Previous photograph" id="prev"><svg class="icon back"><use href="#chev"/></svg></button><div id="dots"></div><button aria-label="Next photograph" id="next"><svg class="icon"><use href="#chev"/></svg></button></div></div>
+<div class="stageStops" aria-label="Scenic stops" hidden></div>
+</div></section>
+
+<section id="itinerary" class="block wrap">
+<p class="scribble">Your itinerary</p><h2>Three days in Hong Kong</h2>
+<div class="tabs" role="group" aria-label="Select a day"><button data-day="0" aria-pressed="true">Day 1<span> · Kowloon</span></button><button data-day="1" aria-pressed="false">Day 2<span> · Hong Kong Island</span></button><button data-day="2" aria-pressed="false">Day 3<span> · The Peak</span></button></div>
+<div class="dayPanel" id="dayContent"></div>
+</section>
+
+<section class="food"><div class="wrap">
+<div><p class="scribble">Save room for dim sum</p><h2>A taste of Hong Kong</h2></div>
+<p>Pick a favourite for your trip. Tap a photo to find out what to order.</p>
+<div class="tastes"></div>
+</div></section>
+
+<section id="included" class="block wrap">
+<div class="costCopy"><p class="scribble">What's included</p><h2>One fare for the whole trip</h2>
+<p class="lead">Explore with an English-speaking guide in a group of 15 to 20. Your ticket covers the journey from our first meeting in Mong Kok to our final stop in Central.</p>
+<dl>
+<dt>Two nights in Kowloon</dt><dd>Share a twin room in a three-star hotel in Mong Kok or Tsim Sha Tsui.</dd>
+<dt>Seven meals</dt><dd>Two breakfasts, three lunches and two dinners, including dim sum in Central.</dd>
+<dt>Transport and entry</dt><dd>Scheduled MTR and bus rides, return trips on the Star Ferry and Peak Tram, and entry to Sky Terrace 428.</dd>
+</dl><p class="small">Budget separately for flights, travel insurance, optional activities, snacks and shopping.</p></div>
+<div class="offer"><img src="media/crossing.webp" loading="lazy" alt="Star Ferry and the Hong Kong skyline"><div><span>3 days, 2 nights</span><p>HK$2,380 <small>per person</small></p><button data-book class="btn navy">Choose your date<svg class="icon"><use href="#calendar"/></svg></button><small>School project · Demo bookings only</small></div></div>
+</section>
+<section id="faq"><div class="wrap block">
+<div><p class="scribble">Before you go</p><h2>Have a question?</h2><a class="download" href="Harbourly.pdf" target="_blank" rel="noopener"><svg class="icon"><use href="#download"/></svg>View the tour leaflet (PDF)</a></div>
+<div id="questions">
+<details><summary>Where do we meet?</summary><p>Meet your guide at Mong Kok Station, Exit D3, at 9.30 am on Day 1. The trip ends at Central Pier No. 7 at 7 pm on Day 3.</p></details>
+<details><summary>How much walking is there?</summary><p>Expect time on your feet every day, especially around the markets and the sloping lanes in Central. Wear comfortable shoes and bring water, an umbrella and your ID.</p></details>
+<details><summary>Do I need to book the ferry or tram?</summary><p>We include return tickets for the Star Ferry and the Peak Tram. Our red double-decker mascot, Ding, is a city tram. The Peak Tram is the mountain railway you'll ride on Day 3.</p></details>
+<details><summary>Can I pay or reserve a real place?</summary><p>Harbourly is a fictional travel agency for a school project. Choose a date and try the demo checkout to get a souvenir ticket. We take no money and make no real reservations.</p></details>
+<details><summary>Where can I find my ticket?</summary><p>Open My tickets on this browser or save a copy when you finish. Bookings stay on this device only. Clearing your browser data removes saved tickets.</p><button class="plain" data-trips>My tickets</button></details>
+</div></div></section>
+<footer><div class="wrap"><a href="#home" class="brand"><img src="media/ding.svg" alt="">Harbourly</a><p>Hong Kong in 3 days<br>Integrated Humanities school project</p><button class="plain" data-credits>Photo credits</button><a href="#home">Back to top</a></div></footer>
+</main>
+<dialog id="popup" aria-labelledby="modalTitle"><div class="dialogHeader"><h2 id="modalTitle" tabindex="-1"></h2><button id="exit" class="circ" aria-label="Close"><svg class="icon"><use href="#close"/></svg></button></div><div id="modalBody"></div></dialog>
+<script src="harbour.js"></script><script src="app.js"></script>
+</body></html>
