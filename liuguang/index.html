@@ -4,15 +4,36 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#03040a">
-<title>流光 · 指尖流体</title>
-<meta name="description" content="轻点或拖动屏幕，让色彩随指尖流动。">
+<title>流光 · 指尖钢琴</title>
+<meta name="description" content="用指尖拨动色彩，弹一段属于自己的钢琴旋律。">
+<link rel="preload" as="script" href="piano.js">
 <link rel="icon" href="data:,">
 <style>
 *{box-sizing:border-box}html,body,canvas{margin:0;width:100%;height:100%;overflow:hidden;background:#03040a;overscroll-behavior:none}canvas{display:block;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;cursor:crosshair}
 #tip{position:absolute;bottom:calc(6vh + env(safe-area-inset-bottom));left:0;right:0;text-align:center;pointer-events:none;font:400 14px/1.8 system-ui,"PingFang SC","Microsoft YaHei",sans-serif;letter-spacing:.19em;color:#eef3ffca;transition:opacity .6s;text-shadow:0 1px 4px #000,0 0 15px #000;user-select:none}
+nav{position:fixed;top:calc(12px + env(safe-area-inset-top));right:calc(14px + env(safe-area-inset-right));display:flex;align-items:center;color:#ffffffc9}
+button{color:inherit;background:transparent;display:grid;place-items:center;border:0;cursor:pointer;font:inherit;min-height:44px;min-width:44px;border-radius:24px;touch-action:manipulation}
+button:hover,button:focus-visible{background:#ffffff14;color:white}
+svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.55;stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 1px 3px #0009)}
+#about svg{width:18px;height:18px}
+#sound[aria-pressed="true"] .waves,#sound[aria-pressed="false"] .cross{display:none}
+dialog{background:#0b1020f5;border:1px solid #ffffff24;border-radius:22px;color:#e3e9fa;width:min(380px,88vw);padding:24px 26px;font:14px/1.9 system-ui,"PingFang SC","Microsoft YaHei",sans-serif}
+dialog::backdrop{background:#02061477}dialog h2{font-size:18px;font-weight:500;margin:0}
+dialog p{margin:10px 0}dialog a{color:#bee1ff;text-underline-offset:3px}dialog small{color:#b4bfd4;display:block}
+dialog button{margin:16px auto 0;padding:0 24px;background:#ffffff12}
+#status{font:12px system-ui;color:#fff;text-shadow:0 1px 4px black}
 </style></head><body>
-<canvas aria-label="流体画布，轻点或按住拖动，支持多指操作。也可按空格键加入一团颜色。"></canvas>
-<div id="tip">轻点或拖动，让色彩流动</div>
+<canvas aria-label="流体钢琴，轻点奏出和弦，左右滑动改变旋律。也可按空格键演奏。"></canvas>
+<div id="tip">轻点或滑动，让色彩奏出琴声</div>
+<nav><span id="status" role="status"></span>
+<button id="about" title="玩法与琴音来源" aria-label="玩法与琴音来源"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.4"/><path d="M12 11v5m0-9v.4"/></svg></button>
+<button id="sound" title="静音" aria-label="静音" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3Z"/><path class="waves" d="M15.5 8.5q3 3.5 0 7M18.5 5.5q5.5 6.5 0 13"/><path class="cross" d="m16 10 5 5m0-5-5 5"/></svg></button>
+</nav>
+<dialog id="info"><h2>流光 · 指尖钢琴</h2>
+<p>轻点，听一个和弦。慢慢从左往右划，琴声会从低处走向高处。划得快一些，触键也会更有力。停下来，听最后一个音慢慢散开。</p>
+<small>钢琴录音来自 Alexander Holm 的 <a href="https://sfzinstruments.github.io/pianos/salamander/" target="_blank" rel="noopener">Salamander Grand Piano v3</a>，按 <a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noopener">CC BY 3.0</a> 使用。采样经截取、音量调整、转码和移调，旋律随手势实时演奏。</small>
+<small>本页的流体绘制、手势配乐代码及和弦编排由 OpenAI Codex 辅助制作。</small>
+<form method="dialog"><button>回到画布</button></form></dialog>
 <script>
 'use strict';
 // A standalone 2D incompressible fluid solver. Velocity is in cells per second.
@@ -212,6 +233,123 @@ function frame(t){
  if(started?t-lastAction<(reduced?10000:18000):!reduced&&t-init<5400)wake();
 }
 function pos(e){return [e.clientX/innerWidth,1-e.clientY/innerHeight]}
+// Real piano recordings. Load a small playable set before the extra dynamics.
+const piano=(()=>{
+ const toggle=document.querySelector('#sound'),status=document.querySelector('#status');
+ const Audio=window.AudioContext||window.webkitAudioContext;
+ const Offline=window.OfflineAudioContext||window.webkitOfflineAudioContext;
+ const voices=new Set(),samples=new Map();
+ let ctx,bus,muted=false,ready=false,waiting,failed=false,decoder;
+ const scale=[57,59,62,64,66,69,71,74,76];
+ // Dadd9, Bm7, Gmaj9, Asus4/9. Each bass voice moves independently.
+ const chords=[[50,57,66],[47,54,62],[43,50,59,66],[45,52,59,62]];
+ let bar=-1,harmonyAt=-Infinity,noteAt=-Infinity,lastPitch=-1,travel=0;
+ function unavailable(){
+  if(ready)return;
+  failed=true;status.textContent='琴音未加载，请刷新重试';
+ }
+ window.loadGrandPiano=async bank=>{
+  try{
+   decoder??=new Offline(2,1,44100);
+   const decoded=await Promise.all(Object.entries(bank).map(async ([key,data])=>{
+    const bytes=Uint8Array.from(atob(data),c=>c.charCodeAt(0));
+    const buffer=await decoder.decodeAudioData(bytes.buffer);
+    // Skip the MP3 encoder padding, keeping the hammer attack intact.
+    const ch=buffer.getChannelData(0);
+    let k=0;while(k<buffer.sampleRate*.06&&Math.abs(ch[k])<.002)k++;
+    return [key,{buffer,offset:Math.max(0,k/buffer.sampleRate-.002)}];
+   }));
+   for(const [key,s] of decoded)samples.set(key,s);
+   if(!samples.has('48_5'))return;
+   ready=true;failed=false;status.textContent='';
+   if(waiting&&!muted&&!document.hidden&&performance.now()-waiting.at<1200)play(waiting.p,true,0);
+   waiting=null;
+  }catch(err){unavailable()}
+ };
+ function unlock(){
+  if(muted||failed)return;
+  try{
+   if(!ctx){
+    ctx=new Audio({latencyHint:'interactive'});
+    bus=ctx.createGain();
+    const filter=ctx.createBiquadFilter();
+    filter.type='lowpass';filter.frequency.value=4750;filter.Q.value=-3;
+    const limiter=ctx.createDynamicsCompressor();
+    limiter.threshold.value=-12;limiter.knee.value=10;limiter.ratio.value=5;
+    limiter.attack.value=.004;limiter.release.value=.28;
+    bus.connect(filter).connect(limiter).connect(ctx.destination);
+   }
+   if(ctx.state!=='running')ctx.resume().catch(()=>{status.textContent='轻点画布开启声音'});
+   if(!ready)status.textContent='正在准备琴音…';
+   else status.textContent='';
+  }catch{status.textContent='浏览器无法播放琴音'}
+ }
+ function fade(v,t,tail){
+  if(v.ending)return;
+  v.ending=true;
+  v.gain.gain.cancelScheduledValues(t);
+  v.gain.gain.setTargetAtTime(0,t,tail/5);
+  v.src.stop(t+tail);
+ }
+ function key(pitch,level,delay,strong=false,bass=false){
+  const t=ctx.currentTime+delay;
+  let root=3*Math.round(pitch/3);
+  if(!samples.has(root+'_5'))root=[48,57,66,72].reduce((a,b)=>Math.abs(pitch-a)<Math.abs(pitch-b)?a:b);
+  const sample=(strong&&samples.get(root+'_8'))||samples.get(root+'_5');
+  for(const v of voices)if(v.pitch===pitch)fade(v,ctx.currentTime,.18);
+  if(voices.size>=18){const old=[...voices].find(v=>!v.ending);if(old)fade(old,ctx.currentTime,.12)}
+  const src=ctx.createBufferSource(),gain=ctx.createGain();
+  src.buffer=sample.buffer;src.playbackRate.value=2**((pitch-root)/12);
+  const duration=Math.min(bass?4.15:3.3,(src.buffer.duration-sample.offset)/src.playbackRate.value-.03);
+  gain.gain.value=0;gain.gain.setValueAtTime(0,t);gain.gain.linearRampToValueAtTime(level,t+.003);
+  gain.gain.setTargetAtTime(0,t+(bass?1.12:.78),bass?.57:.46);
+  src.connect(gain).connect(bus);
+  const v={src,gain,pitch};voices.add(v);
+  src.onended=()=>{voices.delete(v);src.disconnect();gain.disconnect()};
+  src.start(t,sample.offset);src.stop(t+duration);
+ }
+ function play(p,tap,speed){
+  if(!ctx||muted||document.hidden)return;
+  if(!ready){waiting={p,at:performance.now()};return}
+  const now=ctx.currentTime,age=now-noteAt;
+  if(age<(tap?.065:.19))return;
+  let i=Math.min(scale.length-1,Math.max(0,Math.floor(p[0]*scale.length)));
+  if(!tap&&scale[i]===lastPitch){
+   if(age<.39)return;
+   i+=i===0?1:i===scale.length-1?-1:p[1]>.5?1:-1;
+  }
+  const pitch=scale[i];
+  if(now-harmonyAt>(tap?1.38:2.8)||age>1.75){
+   bar=age>7?0:(bar+1)%chords.length;
+   harmonyAt=now;
+   chords[bar].forEach((n,j)=>{
+    if(n!==pitch)key(n,[.31,.225,.18,.135][j],[0,.048,.112,.166][j],false,true)
+   });
+  }
+  key(pitch,(tap?.48:.35+.135*Math.min(1,speed))*(pitch>71?.86:1),.004,speed>.86);
+  lastPitch=pitch;noteAt=now;travel=0;
+ }
+ function strike(p){unlock();play(p,true,0)}
+ function move(a,p){
+  if(muted||!ctx)return;
+  const now=performance.now(),dt=Math.max(5,now-a.time);
+  const d=Math.hypot(p[0]-a.p[0],p[1]-a.p[1]);
+  a.speed=.62*a.speed+.38*Math.min(2,d*1000/dt);a.time=now;
+  travel+=d;
+  if(d>0&&travel>.064)play(p,false,a.speed);
+ }
+ function stop(){
+  waiting=null;noteAt=harmonyAt=-Infinity;travel=0;
+  if(ctx)for(const v of voices)fade(v,ctx.currentTime,.065)
+ }
+ toggle.onclick=()=>{
+  muted=!muted;toggle.setAttribute('aria-pressed',String(muted));
+  toggle.title=muted?'开启琴音':'静音';
+  if(muted){stop();status.textContent=''}else unlock()
+ };
+ document.querySelector('#about').onclick=()=>document.querySelector('#info').showModal();
+ return {strike,move,stop,unavailable,unlock};
+})();
 function mark(from,to,color,tap){
  const short=Math.min(innerWidth,innerHeight);
  let dx=(to[0]-from[0])*innerWidth/short,dy=(to[1]-from[1])*innerHeight/short;
@@ -226,21 +364,28 @@ function mark(from,to,color,tap){
 }
 canvas.addEventListener('pointerdown',e=>{
  if(e.button!==0)return;
- let p=pos(e),c=palette[colorIndex++%palette.length];canvas.setPointerCapture(e.pointerId);active.set(e.pointerId,{p,c});
+ let p=pos(e),c=palette[colorIndex++%palette.length];canvas.setPointerCapture(e.pointerId);active.set(e.pointerId,{p,c,time:performance.now(),speed:0});
+ piano.strike(p);
  mark(p,p,c,true)
 });
 canvas.addEventListener('pointermove',e=>{
  const a=active.get(e.pointerId);if(!a)return;
- const p=pos(e);mark(a.p,p,a.c,false);a.p=p;
+ const p=pos(e);mark(a.p,p,a.c,false);piano.move(a,p);a.p=p;
 });
 for(let type of ['pointerup','pointercancel','lostpointercapture'])canvas.addEventListener(type,e=>active.delete(e.pointerId));
 canvas.oncontextmenu=e=>e.preventDefault();
-window.addEventListener('keydown',e=>{if(e.code==='Space'&&!e.repeat){e.preventDefault();let p=[.12+Math.random()*.76,.13+Math.random()*.74];mark(p,p,palette[colorIndex++%palette.length],true)}});
-window.addEventListener('blur',()=>active.clear());
-document.addEventListener('visibilitychange',()=>{if(!document.hidden)wake()});
+window.addEventListener('keydown',e=>{if(e.code==='Space'&&!e.repeat&&e.target===document.body){e.preventDefault();let p=[.12+Math.random()*.76,.13+Math.random()*.74];piano.strike(p);mark(p,p,palette[colorIndex++%palette.length],true)}});
+canvas.addEventListener('touchend',piano.unlock,{passive:true});
+function quiet(){active.clear();piano.stop()}
+window.addEventListener('blur',quiet);
+window.addEventListener('pagehide',quiet);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)wake();else quiet()});
 canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();cancelAnimationFrame(raf);raf=0});
 canvas.addEventListener('webglcontextrestored',()=>{engine=gpu(canvas.getContext('webgl2'));lastAction=init=performance.now();wake()});
 let timer;window.addEventListener('resize',()=>{clearTimeout(timer);timer=setTimeout(()=>{active.clear();marks=[];lastAction=init=performance.now();engine.reset();wake()},140)});
 setTimeout(()=>tip.style.opacity='0',5300);
 wake();
-</script></body></html>
+</script>
+<script async src="piano.js" onerror="piano.unavailable()"></script>
+<script defer src="touch.js"></script>
+</body></html>
