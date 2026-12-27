@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>奶蛋音乐盒 · 四季</title>
+<meta name="theme-color" content="#101719">
+<link rel="icon" href="egg.svg">
+<link rel="stylesheet" href="style.css">
+<script type="importmap">{"imports":{"three":"./vendor/build/three.module.min.js"}}</script>
+</head>
+<body>
+<main id="stage"><canvas id="garden" aria-label="四季转盘，点击奶蛋让它蹦跳，长按抚摸，拖动放置"></canvas></main>
+<header>
+ <div class="brand"><img src="egg.svg" alt=""><div>奶蛋音乐盒<small>MILK EGGS</small></div></div>
+ <nav>
+  <button class="capsule" id="season" aria-label="选择季节" data-open="seasons"><i data-i="flower"></i><span id="seasonName">春日</span><i data-i="down"></i></button>
+  <button class="round" aria-label="声音与设置" data-open="prefs"><i data-i="settings"></i></button>
+  <button class="round" id="full" aria-label="全屏"><i data-i="full"></i></button>
+ </nav>
+</header>
+<footer>
+ <div class="song">
+   <button id="library" data-open="tracks" aria-label="播放列表"><span class="disc"></span><span class="meta"><strong id="title">草甸圆舞曲</strong><small id="artist">奶蛋音乐盒 · 原声</small></span><i data-i="list"></i></button>
+   <button class="round" id="import" aria-label="导入本地音乐" title="导入本地音乐"><i data-i="addSong"></i></button>
+ </div>
+ <div class="player">
+  <div class="keys">
+   <button id="repeat" title="列表循环" aria-label="列表循环"><i data-i="repeat"></i></button>
+   <button id="prev" aria-label="上一首"><i data-i="prev"></i></button>
+   <button id="play" aria-label="播放"><i data-i="play"></i></button>
+   <button id="next" aria-label="下一首"><i data-i="next"></i></button>
+   <button id="sound" aria-label="音量" data-open="volume"><i data-i="volume"></i></button>
+  </div>
+  <div class="timeline"><time id="elapsed">0:00</time><input type="range" id="seek" value="0" min="0" max="38.4" step=".05" aria-label="播放进度"><time id="length">0:38</time></div>
+ </div>
+ <button class="butter" id="add" data-open="types"><i data-i="plus"></i>放入奶蛋 <span id="count">1/6</span></button>
+</footer>
+<section id="seasons" popover><h2>季节</h2><div id="seasonList"></div><p>自动模式下，麦穗每扫过一圈，草地就换一个季节。</p></section>
+<section id="prefs" popover><h2>音乐盒设置</h2>
+ <label>自动隐藏控件<input id="hide" type="checkbox" checked></label>
+ <label>轻柔动态<input id="soft" type="checkbox"></label>
+ <label>背景播放优先<input id="native" type="checkbox"></label>
+ <p>后台优先使用浏览器直接播放，转盘匀速转动。锁屏播放取决于系统。</p>
+ <hr><p>轻点奶蛋让它跳起来，长按摸摸头。拖到另一只身上可以叠放，拖到收纳区就能收回。</p></section>
+<section id="volume" popover><button id="mute" aria-label="静音"><i data-i="volume"></i></button><input id="level" type="range" min="0" max="1" step=".01" value=".65" aria-label="音量"></section>
+<section id="types" popover><h2>今天谁来听歌？</h2><div id="choices"></div><p id="help">轻点互动，长按抚摸。拖动奶蛋可以叠放或收回。</p></section>
+<section id="tracks" popover><h2>播放列表</h2><div id="queue"></div><button id="choose"><i data-i="addSong"></i>导入本地音乐</button><p>可多选。音乐只在本机播放，刷新后需重新导入。</p></section>
+<div id="bin" hidden><i data-i="box"></i>松开收回</div>
+<div id="toast" role="status"></div><div id="loading">正在唤醒奶蛋…</div>
+<input id="files" type="file" accept="audio/*,.m4a,.wav,.mp3,.ogg,.flac" multiple hidden>
+<audio id="audio" preload="metadata" src="assets/meadow.mp3" playsinline></audio>
+<script type="module" src="main.js"></script>
+</body></html>
