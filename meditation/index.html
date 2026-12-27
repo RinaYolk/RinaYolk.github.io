@@ -1,0 +1,2022 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>指间花园 · 沉浸模式</title>
+<style>
+:root{--bg1:#0b1026;--bg2:#1b1440;--accent:#8ef0ff;--accent2:#ff9de2;--text:#f4f7ff}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:radial-gradient(circle at 50% 35%,var(--bg2),var(--bg1) 75%);color:var(--text);font-family:"PingFang SC","Hiragino Sans GB","YouYuan","Microsoft YaHei",sans-serif;user-select:none}
+#fxCanvas{position:fixed;inset:0;width:100%;height:100%;z-index:1;pointer-events:none}
+.app{position:relative;z-index:2;width:100%;height:100%;display:flex;flex-direction:column;justify-content:space-between}
+.topbar{display:flex;align-items:center;justify-content:space-between;padding:10px 14px;gap:8px;background:linear-gradient(to bottom,rgba(0,0,0,.32),transparent);z-index:6;flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:8px;font-weight:700;font-size:16px;letter-spacing:1px;white-space:nowrap}
+.brand-dot{width:10px;height:10px;border-radius:50%;background:var(--accent);box-shadow:0 0 14px var(--accent)}
+.top-actions{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;align-items:center}
+.btn{border:1px solid rgba(255,255,255,.22);background:rgba(255,255,255,.08);color:var(--text);padding:7px 11px;border-radius:999px;font-size:12px;cursor:pointer;backdrop-filter:blur(10px);transition:.2s;white-space:nowrap;font-family:inherit}
+.btn:hover{background:rgba(255,255,255,.16)}
+.btn.active{border-color:var(--accent);box-shadow:0 0 16px rgba(142,240,255,.35)}
+.btn.primary{background:linear-gradient(135deg,rgba(142,240,255,.28),rgba(255,157,226,.28));border-color:rgba(255,255,255,.45)}
+.btn.small{padding:4px 9px;font-size:11px}
+.stage{flex:1;position:relative;display:flex;align-items:center;justify-content:center;min-height:0;overflow:hidden}
+.companion-wrap{position:relative;z-index:3;width:min(230px,44vw);height:min(230px,44vw);display:flex;align-items:center;justify-content:center;touch-action:none}
+.companion-halo{position:absolute;inset:6%;border-radius:50%;background:radial-gradient(circle,rgba(142,240,255,.22),transparent 70%);filter:blur(8px);transition:.12s}
+.doll-preset{width:100%;height:100%;display:flex;align-items:center;justify-content:center;filter:drop-shadow(0 0 18px rgba(142,240,255,.45));transition:.12s}
+.doll-preset svg{width:88%;height:88%}
+/* 照片小人：去方框，圆形柔边 */
+.photo-companion{display:none;width:84%;height:84%;border-radius:50%;overflow:hidden;border:none;box-shadow:none;background:transparent;align-items:center;justify-content:center;cursor:grab;position:relative}
+.photo-frame-div{position:absolute;inset:0;background-size:cover;background-position:center;background-repeat:no-repeat;image-rendering:pixelated;mask-image:radial-gradient(circle,#000 58%,transparent 74%);-webkit-mask-image:radial-gradient(circle,#000 58%,transparent 74%);pointer-events:none}
+.photo-hint{display:none}
+.whisper-layer{position:absolute;inset:0;z-index:2;pointer-events:none;overflow:hidden}
+/* 文字放大、无框发光、柔和不刻板 */
+.whisper-item{position:absolute;max-width:64vw;padding:6px 12px;background:transparent;border:none;box-shadow:none;font-family:"YouYuan","Yuanti SC","PingFang SC","Microsoft YaHei",sans-serif;font-size:clamp(26px,3.2vw,34px);font-weight:400;letter-spacing:2px;line-height:1.45;text-align:center;color:#fff;text-shadow:0 0 14px var(--accent),0 0 28px var(--accent2),0 2px 8px rgba(0,0,0,.45);transform:translate(-50%,-50%);word-break:break-word;will-change:opacity,transform,filter;animation:popIn .45s ease}
+@keyframes popIn{from{opacity:0;transform:translate(-50%,-50%) scale(.88)}to{opacity:1;transform:translate(-50%,-50%) scale(1)}}
+.bottombar{padding:8px 14px calc(10px + env(safe-area-inset-bottom));background:linear-gradient(to top,rgba(0,0,0,.42),transparent);z-index:6}
+.input-row{display:flex;gap:8px;align-items:center;width:min(760px,100%);margin:0 auto}
+.whisper-input{flex:1;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.22);border-radius:999px;padding:11px 16px;color:#fff;font-size:15px;outline:none;backdrop-filter:blur(10px);font-family:inherit}
+.whisper-input::placeholder{color:rgba(255,255,255,.55)}
+.whisper-input:focus{border-color:var(--accent);box-shadow:0 0 16px rgba(142,240,255,.28)}
+.status-bar{display:flex;align-items:center;justify-content:center;gap:10px;font-size:12px;color:rgba(255,255,255,.74);flex-wrap:wrap;margin-top:6px}
+.pulse-dot{width:8px;height:8px;border-radius:50%;background:#7cffb2;box-shadow:0 0 10px #7cffb2;display:inline-block}
+.pulse-dot.off{background:#ffb86c;box-shadow:0 0 10px #ffb86c}
+.modal-mask{position:fixed;inset:0;z-index:25;background:rgba(4,6,18,.72);backdrop-filter:blur(8px);display:none;align-items:center;justify-content:center;padding:16px}
+.modal-mask.show{display:flex}
+.modal-card{width:min(580px,100%);max-height:86vh;overflow-y:auto;background:rgba(20,24,54,.95);border:1px solid rgba(255,255,255,.2);border-radius:22px;padding:18px;box-shadow:0 18px 50px rgba(0,0,0,.5)}
+.modal-title{margin:0 0 12px;font-size:17px;font-weight:700;display:flex;align-items:center;justify-content:space-between;gap:8px}
+.photo-controls{display:flex;flex-direction:column;gap:10px}
+.section-label{font-size:13px;color:rgba(255,255,255,.82);margin-top:4px}
+.preset-row{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}
+.preset-item{border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.06);border-radius:12px;padding:6px;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:11px;color:rgba(255,255,255,.85)}
+.preset-item.active{border-color:var(--accent);box-shadow:0 0 12px rgba(142,240,255,.3)}
+.preset-item svg{width:46px;height:46px}
+.slot-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+.slot{position:relative;border:1px dashed rgba(255,255,255,.35);border-radius:12px;background:rgba(255,255,255,.05);height:96px;display:flex;align-items:center;justify-content:center;cursor:pointer;overflow:hidden;font-size:12px;color:rgba(255,255,255,.82);text-align:center}
+.slot input{display:none}
+.slot-thumb{position:absolute;inset:0;background-size:cover;background-position:center;opacity:.82;display:none}
+.slot.has-img .slot-thumb{display:block}
+.slot span{position:relative;z-index:2;background:rgba(0,0,0,.48);padding:2px 7px;border-radius:6px}
+.slot.has-img{border-style:solid;border-color:var(--accent)}
+.wall-board{padding:14px;border-radius:16px;background:linear-gradient(160deg,rgba(255,255,255,.09),rgba(255,255,255,.03));border:1px solid rgba(255,255,255,.16);min-height:220px}
+.note-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:12px}
+.note-square{position:relative;aspect-ratio:1/1;border-radius:6px;padding:10px 8px;cursor:pointer;display:flex;flex-direction:column;justify-content:space-between;box-shadow:0 8px 18px rgba(0,0,0,.28);transition:.2s;border:1px solid rgba(255,255,255,.25);color:#1d2238;overflow:hidden}
+.note-square:hover{transform:translateY(-3px) rotate(0deg) scale(1.03);z-index:2}
+.note-pin{position:absolute;top:6px;left:50%;transform:translateX(-50%);width:10px;height:10px;border-radius:50%;background:#ff5c8a;box-shadow:0 2px 6px rgba(0,0,0,.4)}
+.note-sq-name{font-weight:700;font-size:13px;margin-top:8px;line-height:1.3;word-break:break-word;color:#1b2140}
+.note-sq-date{font-size:10px;opacity:.78;color:#2c3358}
+.note-sq-wave{height:10px;border-radius:4px;background:rgba(255,255,255,.42);margin-top:4px}
+.note-detail{margin-top:12px;border:1px solid rgba(255,255,255,.2);border-radius:14px;padding:12px;background:rgba(255,255,255,.07);font-size:13px;line-height:1.6}
+.empty-tip{font-size:13px;color:rgba(255,255,255,.68);text-align:center;padding:28px 0}
+.replay-bar{position:fixed;left:50%;bottom:96px;transform:translateX(-50%);z-index:30;width:min(620px,92vw);background:rgba(16,20,48,.94);border:1px solid rgba(142,240,255,.45);border-radius:18px;padding:12px 14px;box-shadow:0 12px 40px rgba(0,0,0,.55);display:none;flex-direction:column;gap:8px;backdrop-filter:blur(12px)}
+.replay-bar.show{display:flex}
+.replay-top{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:13px}
+.replay-title{font-weight:700;color:#fff;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.replay-progress{height:8px;border-radius:999px;background:rgba(255,255,255,.14);overflow:hidden}
+.replay-progress-inner{height:100%;width:0%;background:linear-gradient(90deg,var(--accent),var(--accent2));transition:width .15s linear}
+.replay-bottom{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px;color:rgba(255,255,255,.78);flex-wrap:wrap}
+.replay-actions{display:flex;gap:6px}
+.end-banner{display:none;align-items:center;justify-content:center;gap:10px;padding:8px 12px;border-radius:12px;background:rgba(124,255,178,.16);border:1px solid rgba(124,255,178,.5);color:#d9ffe9;font-size:13px}
+.end-banner.show{display:flex}
+@media(max-width:640px){.brand{font-size:14px}.btn{padding:6px 9px;font-size:11px}.companion-wrap{width:44vw;height:44vw}.whisper-item{max-width:68vw;font-size:24px;letter-spacing:1.2px}.preset-row{grid-template-columns:repeat(3,1fr)}.replay-bar{bottom:88px}}
+
+/* 音乐工具栏与弹窗 */
+[hidden]{display:none!important}
+.whisper-input{min-width:0}
+.topbar{position:relative}
+.top-actions,.musicTools,.moreTools,.flexAudio,.songHeader,.miniAudio,.serviceRow,.songActions,.trackRow,.volRow{display:flex;align-items:center;gap:8px}
+.moreTools{flex-wrap:wrap;justify-content:center}
+.musicTools .btn,.audioSheet .btn,.miniAudio button,.top-actions #btnMore{display:inline-flex;align-items:center;justify-content:center;gap:6px;font-family:inherit}
+.musicTools .btn{min-height:35px}
+.musicTools .btn:focus:not(:focus-visible),.miniAudio button:focus:not(:focus-visible){outline:none}
+.musicTools .btn:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+#btnServices{border-color:#cec3ff52}
+@media(min-width:1191px){.top-actions,.moreTools{gap:6px}.moreTools .btn{padding:7px 9px}}
+.top-actions #btnMore{display:none}
+.audioIcon{width:18px;height:18px;display:block;flex:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;fill:none}
+.audioSheet{color:var(--text);width:min(420px,94vw);border:1px solid #ffffff30;border-radius:26px;padding:20px;background:radial-gradient(ellipse at 8% 0%,#263759ad,transparent 52%),linear-gradient(150deg,#171930fa,#201a3afa);box-shadow:0 20px 80px #0007;max-height:90vh;max-height:90dvh;overflow:auto;scrollbar-width:thin;scrollbar-color:#ffffff30 transparent}
+.audioSheet::backdrop{background:#04051a86;backdrop-filter:blur(10px)}
+.audioSheet[open]{animation:audioIn .22s ease-out}
+@keyframes audioIn{from{opacity:0;transform:translateY(8px)}}
+.audioSheet button,.miniAudio button,.serviceRow a{font-family:inherit;color:inherit;cursor:pointer}
+.audioSheet button:disabled{opacity:.38;cursor:default}
+.audioSheet button:focus-visible,.miniAudio button:focus-visible,.serviceRow a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.audioSheet h2{font-size:17px;letter-spacing:1px;font-weight:600;margin:0;flex:1}
+.audioSheet h3{font-weight:500;font-size:13px;margin:0;flex:1}
+.audioSheet small,.audioSheet p,.audioSheet label,.miniAudio{font-size:12px;color:#c2c6dc;line-height:1.7}
+.audioSheet p{margin:9px 0}
+.audioSheet .subNote{font-size:11px;margin-bottom:0}
+.audioSheet .notice{color:#ffdaac}
+.audioSheet .subtle{font-size:11px;color:#afb5d4}
+.audioSheet .iconBtn,.miniAudio button{border:0;background:transparent;display:inline-flex;justify-content:center;align-items:center;padding:8px;border-radius:99px;flex:none}
+.audioSheet .iconBtn:hover,.miniAudio button:hover,.trackRow:hover,.serviceRow:hover{background-color:#ffffff0e}
+.songHeader{gap:14px;margin:14px 0 12px;padding:16px;border-radius:18px;background:radial-gradient(ellipse at 15% 130%,#92e7ff29,transparent 75%),linear-gradient(110deg,#989af81c,#fab4ff0a);border:1px solid #ffffff12}
+.albumArt{width:76px;height:76px;flex:none;position:relative;border-radius:50%;overflow:hidden;background:repeating-radial-gradient(circle,#ffffff12 0 1px,transparent 1px 4px),conic-gradient(#151431,#606791,#252442,#161731,#9d7fac,#181932,#151431);border:1px solid #ffffff26;box-shadow:0 6px 18px #08091e88}
+.albumArt:before,.albumArt:after{content:"";position:absolute;inset:27%;border-radius:50%;background:linear-gradient(145deg,var(--accent),#9898e8 55%,var(--accent2))}
+.albumArt:after{inset:46%;background:#191933}
+.playing .albumArt{animation:spinArt 14s linear infinite}
+@keyframes spinArt{to{transform:rotate(360deg)}}
+.songInfo,.songName,.songPick{flex:1;min-width:0}
+.songName,.songPick,#miniTitle{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.songName{font-size:16px;margin:3px 0 5px;font-weight:600}
+#sourceLabel{color:var(--accent);font-size:11px;letter-spacing:1px}
+.audioSheet input{accent-color:var(--accent)}
+.audioSheet input[type=range]{min-width:0;display:block;width:100%;height:22px;cursor:pointer;margin:0}
+.timeRow{display:flex;justify-content:space-between;font-variant-numeric:tabular-nums;font-size:11px;color:#bec3e3}
+.songActions{justify-content:center;gap:22px;margin:0 0 12px}
+.songActions .audioIcon{width:22px;height:22px}
+.audioSheet #togglePlay{background:linear-gradient(135deg,#bbf6ff,#e5caff);color:#171830;width:52px;height:52px;box-shadow:0 0 20px #98e5ff25}
+.volRow{color:#d8dbf6;gap:10px}
+.volRow select{font-size:12px;font-family:inherit;color:inherit;background:#282743;border:1px solid #ffffff28;border-radius:14px;padding:5px 8px;max-width:45%}
+.playlistBox{margin-top:16px;border-top:1px solid #ffffff1c;padding-top:12px}
+#queue{overflow:auto;max-height:145px;scrollbar-width:thin;scrollbar-color:#ffffff30 transparent;margin:6px 0 0}
+.trackRow,.serviceRow{padding:2px 6px 2px 10px;border-radius:12px;font-size:13px}
+.trackRow.active{color:var(--accent);background:#92ddff11}
+.songPick{padding:9px 0;text-align:left;background:none;border:none;font-size:13px}
+.trackRow .iconBtn{color:#adb1d3}
+.trackRow .audioIcon{width:14px;height:14px}
+.audioSheet label{display:flex;align-items:center;gap:5px;margin-top:10px;cursor:pointer}
+.audioSheet label input{margin:0 3px 0 0;width:15px;height:15px}
+.miniAudio{margin:0 auto 10px;padding:2px 5px 2px 10px;border-radius:30px;border:1px solid #ffffff26;background:#222747a8;backdrop-filter:blur(12px);width:fit-content;max-width:min(352px,100%);box-shadow:0 6px 16px #080b281f}
+.miniAudio #miniExpand{min-width:0;flex:1;gap:10px;color:#eceeff;justify-content:flex-start}
+.miniAudio #miniPlay{background:#ffffff10;color:var(--accent)}
+.miniAudio #miniTitle{font-size:13px;max-width:205px}
+#miniTime{font-size:11px;font-variant-numeric:tabular-nums}
+.eq{display:flex;gap:3px;align-items:center;height:16px;color:var(--accent)}
+.eq i{height:5px;width:2px;border-radius:2px;background:currentColor}
+.eq i:nth-child(2){height:14px;animation-delay:-.5s}
+.eq i:nth-child(3){height:9px;animation-delay:-.2s}
+.eq i:nth-child(4){height:12px;animation-delay:-.7s}
+.playing .eq i{animation-name:meter;animation-duration:.8s;animation-direction:alternate;animation-iteration-count:infinite}
+@keyframes meter{from{transform:scaleY(.45)}to{transform:scaleY(1.24)}}
+.serviceRow{background:#ffffff08;margin:7px 0}
+.serviceRow a{display:flex;gap:12px;align-items:center;flex:1;text-decoration:none;font-size:14px;padding:9px 0}
+.serviceRow a>.audioIcon{margin-left:auto;opacity:.7;width:16px}
+.serviceRow .favorite{color:#bac1df}
+.favorite[aria-pressed=true] .audioIcon{fill:#ffda91;color:#ffda91}
+.serviceBadge{display:grid;place-items:center;width:32px;height:32px;border-radius:10px;color:white}
+.serviceBadge svg{width:21px;height:21px}
+#senseBack{margin:0 auto 10px;display:flex;justify-content:center;gap:6px}
+#senseBack .btn{background:#242843ef}
+#askMic{width:100%;padding:11px;margin-top:6px}
+#platformHint{text-align:center;color:var(--accent);margin:14px 0 0}
+#styleSelect option{background:#1d203d}
+@media(max-width:1190px){
+.top-actions #btnMore{display:inline-flex;min-height:35px}
+.moreTools{display:none;position:absolute;right:12px;top:calc(100% - 4px);background:#1c2040fa;border:1px solid #ffffff26;box-shadow:0 12px 36px #06072480;padding:12px;border-radius:16px;width:min(310px,94vw);max-height:65vh;overflow:auto;grid-template-columns:1fr 1fr}
+.moreTools.show{display:grid}
+.moreTools .btn{padding:11px 4px;min-width:0}
+#styleSelect,#btnSaveMemory{grid-column:1/-1;text-align:center}
+}
+@media(max-width:600px){
+.topbar{justify-content:center;padding:10px 8px 6px}
+.top-actions,.musicTools{gap:5px}
+.musicTools .btn,.top-actions #btnMore{font-size:12px;gap:4px;padding:7px 10px}
+.status-bar{gap:5px 9px;font-size:11px}
+#audioStatus{overflow-wrap:anywhere}
+.audioSheet{padding:16px}
+.bottombar{padding-left:10px;padding-right:10px}
+.whisper-input{font-size:14px;padding:10px 12px}
+.songHeader{padding:12px}
+}
+@media(max-width:355px){.musicTools .btn,.top-actions #btnMore{padding:7px 6px;font-size:11px}.musicTools .audioIcon{width:15px}}
+@media(max-height:480px){.brand{display:none}.status-bar{margin-top:2px;font-size:10px}.miniAudio{margin-bottom:3px}.topbar{padding:4px 10px}.companion-wrap{height:38vh;width:38vh}.bottombar{padding-top:2px}}
+@media(prefers-reduced-motion:reduce){.playing .albumArt,.playing .eq i,.audioSheet[open]{animation:none}}
+
+</style>
+</head>
+<body>
+<canvas id="fxCanvas"></canvas>
+<div class="app">
+  <div class="topbar">
+    <div class="brand"><span class="brand-dot"></span><span>指间花园 · 沉浸模式</span></div>
+    <div class="top-actions">
+      <div class="musicTools">
+        <button class="btn primary" id="btnMusic" data-symbol="note">背景音乐</button>
+        <button class="btn" id="btnServices" data-symbol="phones">前往音乐软件</button>
+      </div>
+      <button class="btn" id="btnMore" aria-expanded="false" aria-controls="moreTools" data-symbol="more">更多</button>
+      <div class="moreTools" id="moreTools">
+      <button class="btn" id="btnMic">🎙️ 麦克风收音</button>
+      <button class="btn" id="btnDemoBeat">🥁 内置节拍</button>
+      <select id="styleSelect" class="btn" title="律动风格">
+        <option value="auto">🎵 律动：自动识别</option>
+        <option value="calm">🌙 舒缓/忧伤</option>
+        <option value="pop">✨ 流行/律动</option>
+        <option value="rock">⚡ 摇滚/强节奏</option>
+        <option value="ambient">🌫️ 环境/空灵</option>
+      </select>
+      <button class="btn" id="btnCompanion">🧸 玩偶/照片</button>
+      <button class="btn" id="btnSaveMemory">🌙 结束并存回忆墙</button>
+      <button class="btn" id="btnWall">📌 回忆墙</button>
+      </div>
+    </div>
+  </div>
+  <div class="stage" id="stage">
+    <div class="whisper-layer" id="whisperZone"></div>
+    <div class="companion-wrap" id="companionWrap">
+      <div class="companion-halo" id="companionHalo"></div>
+      <div class="doll-preset" id="dollPreset"></div>
+      <div class="photo-companion" id="photoCompanion">
+        <div id="photoFrame" class="photo-frame-div"></div>
+        <div class="photo-hint">左右拖动旋转</div>
+      </div>
+    </div>
+  </div>
+  <div class="bottombar">
+    <div id="senseBack" hidden>
+      <button class="btn primary" id="senseBtn">开启音乐感应</button>
+      <button class="btn" id="dismissSense" aria-label="关闭音乐感应提示" data-symbol="close"></button>
+    </div>
+    <div id="mini" class="miniAudio" hidden>
+      <button id="miniExpand" aria-label="展开背景音乐">
+        <span class="eq" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+        <span id="miniTitle"></span>
+        <span id="miniTime"></span>
+        <span data-symbol="up"></span>
+      </button>
+      <button id="miniPlay" aria-label="播放" data-symbol="play"></button>
+    </div>
+    <div class="input-row">
+      <input id="whisperInput" class="whisper-input" type="text" maxlength="60" placeholder="写下此刻的一句心里话（支持本机输入法/语音）...">
+      <button class="btn primary" id="btnSendWhisper">发送一句</button>
+    </div>
+    <div class="status-bar">
+      <span><i class="pulse-dot off" id="micDot"></i> <span id="audioStatus">未开启收音（可点“内置节拍”演示）</span></span>
+      <span id="beatCounter">节拍：0</span>
+      <span id="whisperCount">心里话：0 句</span>
+      <span id="styleLabel">当前律动：舒缓/忧伤</span>
+      <button class="btn small" id="btnSpeedToggle">⏩ 演示加速：关</button>
+    </div>
+  </div>
+</div>
+<div class="modal-mask" id="companionModal">
+  <div class="modal-card">
+    <div class="modal-title"><span>🧸 陪伴形象设置</span><button class="btn" onclick="closeModal('companionModal')">关闭</button></div>
+    <div class="photo-controls">
+      <div class="section-label">1. 选择预设玩偶</div>
+      <div class="preset-row" id="presetRow"></div>
+      <div class="section-label">2. 或按方向上传 360° 玩偶照片</div>
+      <div class="slot-grid" id="slotGrid">
+        <label class="slot" data-dir="0"><div class="slot-thumb"></div><span>正面</span><input type="file" accept="image/*"></label>
+        <label class="slot" data-dir="1"><div class="slot-thumb"></div><span>左面</span><input type="file" accept="image/*"></label>
+        <label class="slot" data-dir="2"><div class="slot-thumb"></div><span>背面</span><input type="file" accept="image/*"></label>
+        <label class="slot" data-dir="3"><div class="slot-thumb"></div><span>右面</span><input type="file" accept="image/*"></label>
+      </div>
+      <button class="btn primary" id="btnApplyPhotos">使用我上传的照片小人</button>
+    </div>
+  </div>
+</div>
+<div class="modal-mask" id="wallModal">
+  <div class="modal-card">
+    <div class="modal-title"><span>📌 回忆便签墙</span><button class="btn" onclick="closeModal('wallModal')">关闭</button></div>
+    <div class="wall-board"><div class="note-grid" id="noteWall"></div></div>
+    <div class="note-detail" id="noteDetail" style="display:none"></div>
+  </div>
+</div>
+<div class="modal-mask" id="nameModal">
+  <div class="modal-card">
+    <div class="modal-title"><span>✨ 给这次回忆起个名字</span><button class="btn" onclick="closeModal('nameModal')">取消</button></div>
+    <div class="photo-controls">
+      <input id="memoryNameInput" class="whisper-input" type="text" maxlength="30" placeholder="例如：慢慢被节拍冲散的下午">
+      <button class="btn primary" id="btnConfirmSaveMemory">贴到回忆墙</button>
+    </div>
+  </div>
+</div>
+<div class="replay-bar" id="replayBar">
+  <div class="replay-top"><span class="replay-title" id="replayTitle">正在回放</span><span id="replayModeTag">原速回放</span></div>
+  <div class="replay-progress"><div class="replay-progress-inner" id="replayProgressInner"></div></div>
+  <div class="replay-bottom">
+    <span id="replayTimeText">0%</span>
+    <div class="replay-actions">
+      <button class="btn small" id="btnReplayPause">⏸ 暂停</button>
+      <button class="btn small" id="btnReplayStop">⏹ 结束回放</button>
+    </div>
+  </div>
+  <div class="end-banner" id="replayEndBanner"><span>✅ 回放已结束</span><button class="btn small" id="btnExitReplayEnd">返回沉浸模式</button></div>
+</div>
+<!-- 播放器独立于弹窗与回忆墙，收起或切换面板不会销毁音源。 -->
+<audio id="songAudio" preload="metadata" playsinline></audio>
+<audio id="directAudio" preload="metadata" playsinline></audio>
+<dialog id="musicSheet" class="audioSheet" aria-labelledby="musicTitle">
+  <div class="flexAudio">
+    <h2 id="musicTitle">背景音乐</h2>
+    <button class="iconBtn" aria-label="收起播放器" data-symbol="down" data-dismiss autofocus></button>
+  </div>
+  <div class="songHeader">
+    <div class="albumArt" aria-hidden="true"></div>
+    <div class="songInfo">
+      <div id="sourceLabel">本地音乐</div>
+      <strong class="songName" id="trackName">选一首喜欢的音乐</strong>
+      <div class="subtle" id="trackState" aria-live="polite">支持 MP3、WAV、M4A 等格式</div>
+    </div>
+  </div>
+  <input id="seekSong" type="range" min="0" max="1" value="0" step="0.1" aria-label="播放进度" disabled>
+  <div class="timeRow"><span id="elapsed">0:00</span><span id="duration">0:00</span></div>
+  <div class="songActions">
+    <button id="previousSong" class="iconBtn" aria-label="上一首" data-symbol="prev" disabled></button>
+    <button id="togglePlay" class="iconBtn" aria-label="播放" data-symbol="play" disabled></button>
+    <button id="nextSong" class="iconBtn" aria-label="下一首" data-symbol="next" disabled></button>
+  </div>
+  <div class="volRow">
+    <span data-symbol="volume"></span>
+    <input id="volumeSong" aria-label="音量" type="range" min="0" max="1" value="0.8" step="0.01">
+    <select id="repeatMode" aria-label="循环模式"><option value="all">列表循环</option><option value="one">单曲循环</option><option value="shuffle">随机播放</option></select>
+  </div>
+  <div class="playlistBox">
+    <div class="flexAudio">
+      <h3>播放列表 <span class="subtle" id="trackCount">0</span></h3>
+      <button id="importSongs" class="btn primary" data-symbol="add">导入音乐</button>
+      <input type="file" id="musicFiles" multiple accept="audio/*,.mp3,.m4a,.wav,.ogg,.flac,.aac" hidden>
+    </div>
+    <div id="queue"></div>
+    <p class="subNote">可多选，文件仅在本机播放。刷新或关闭页面后需重新选择。</p>
+    <p class="notice" id="musicNotice" role="status" hidden></p>
+  </div>
+  <label><input id="directMode" type="checkbox">后台优先</label>
+  <p class="subNote">锁屏后音乐中断时可尝试开启。此模式由浏览器直接播放，粒子保持自然呼吸。后台播放能力取决于设备和浏览器。</p>
+</dialog>
+<dialog class="audioSheet" id="serviceSheet" aria-labelledby="serviceTitle">
+  <div class="flexAudio"><h2 id="serviceTitle">前往音乐软件</h2><button class="iconBtn" aria-label="关闭" data-symbol="close" data-dismiss autofocus></button></div>
+  <p>选择平台打开官方链接。手机能否唤起应用取决于系统，也可在新标签页使用网页版。点星标置顶常用平台。</p>
+  <div id="providers"></div>
+  <p id="platformHint">去选择一首喜欢的音乐吧，回来后，让星光跟随旋律呼吸。</p>
+  <p>网页不能直接读取其他应用的声音。外放时可手动开启麦克风感应，部分手机会暂停其他应用的音乐。戴耳机时建议导入本地音乐。</p>
+  <button id="askMic" class="btn primary" data-symbol="mic">开启音乐感应</button>
+</dialog>
+<script>
+/* =========================================================
+   指间花园 · 沉浸模式 v3
+   ========================================================= */
+const fxCanvas = document.getElementById('fxCanvas');
+const ctx = fxCanvas.getContext('2d');
+let W = window.innerWidth, H = window.innerHeight;
+let DPR = Math.min(window.devicePixelRatio || 1, 2);
+function resizeCanvas() {
+  W = window.innerWidth; H = window.innerHeight;
+  fxCanvas.width = W * DPR; fxCanvas.height = H * DPR;
+  fxCanvas.style.width = W + 'px'; fxCanvas.style.height = H + 'px';
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+}
+resizeCanvas();
+window.addEventListener('resize', resizeCanvas);
+
+/* ==== 演示加速参数区（以后删加速功能，删这个和按钮即可） ==== */
+const DEMO_SPEED_CONFIG = {
+  enabled: false,
+  normalBeatsToDissolve: 560,
+  fastBeatsToDissolve: 30
+};
+
+const state = {
+  audioMode: 'none',
+  audioCtx: null, analyser: null, gainNode: null, micStream: null,
+  freqData: null, timeData: null,
+  rmsHistory: [], bassHistory: [],
+  lastBeatTime: 0, beatCount: 0, demoBeatTimer: null,
+  pulse: 0, companionPulse: 0,
+  currentPaletteIndex: 0,
+  visualStyle: 'calm', manualStyle: 'auto',
+  styleVotes: { calm: 0, pop: 0, rock: 0, ambient: 0 }, lastStyleCheck: 0,
+  whispers: [], sessionStart: Date.now(), sessionEvents: [],
+  companionMode: 'preset', currentPresetIndex: 0,
+  photoFrames: [], photoIndex: 0, photoAutoDir: 1,
+  isDraggingPhoto: false, lastPointerX: 0,
+  tempPhotoSlots: [null, null, null, null],
+  replay: { active:false, mem:null, fast:false, paused:false, totalMs:0, elapsed:0, lastFrame:0, scheduled:[], ended:false, raf:null }
+};
+
+const PALETTES = [
+  { bg1:'#081226', bg2:'#1d1647', accent:'#8ef0ff', accent2:'#ff9de2' },
+  { bg1:'#1a0d1e', bg2:'#3b1838', accent:'#ffb86c', accent2:'#ff7eb6' },
+  { bg1:'#071a17', bg2:'#12352d', accent:'#7cffcb', accent2:'#ffe28a' },
+  { bg1:'#071026', bg2:'#102a5c', accent:'#7ab8ff', accent2:'#c79bff' }
+];
+
+function applyPalette(index) {
+  const p = PALETTES[index % PALETTES.length];
+  state.currentPaletteIndex = index % PALETTES.length;
+  document.documentElement.style.setProperty('--bg1', p.bg1);
+  document.documentElement.style.setProperty('--bg2', p.bg2);
+  document.documentElement.style.setProperty('--accent', p.accent);
+  document.documentElement.style.setProperty('--accent2', p.accent2);
+  document.body.style.background = `radial-gradient(circle at 50% 35%, ${p.bg2}, ${p.bg1} 75%)`;
+}
+
+/* 5个紧凑预设玩偶 SVG */
+const PRESET_DOLLS = [
+  { name:'蓝兔', svg:`<svg viewBox="0 0 200 200"><defs><radialGradient id="p1" cx="50%" cy="40%" r="65%"><stop offset="0%" stop-color="#b9f6ff"/><stop offset="60%" stop-color="#9fb8ff"/><stop offset="100%" stop-color="#7d6cff"/></radialGradient></defs><ellipse cx="100" cy="168" rx="52" ry="10" fill="rgba(142,240,255,.18)"/><ellipse cx="100" cy="118" rx="42" ry="38" fill="url(#p1)"/><ellipse cx="68" cy="56" rx="15" ry="26" fill="#a9d7ff" transform="rotate(-16 68 56)"/><ellipse cx="132" cy="56" rx="15" ry="26" fill="#a9d7ff" transform="rotate(16 132 56)"/><ellipse cx="68" cy="56" rx="7" ry="14" fill="#ffd4f4" transform="rotate(-16 68 56)"/><ellipse cx="132" cy="56" rx="7" ry="14" fill="#ffd4f4" transform="rotate(16 132 56)"/><circle cx="100" cy="94" r="38" fill="url(#p1)"/><circle cx="75" cy="104" r="9" fill="rgba(255,157,226,.55)"/><circle cx="125" cy="104" r="9" fill="rgba(255,157,226,.55)"/><ellipse cx="85" cy="94" rx="5" ry="6.5" fill="#24264a"/><ellipse cx="115" cy="94" rx="5" ry="6.5" fill="#24264a"/><path d="M94 108 Q100 115 106 108" stroke="#34376a" stroke-width="2.6" fill="none" stroke-linecap="round"/><circle cx="152" cy="128" r="6" fill="#fff2a8"/></svg>` },
+  { name:'小黄娃', svg:`<svg viewBox="0 0 200 200"><defs><radialGradient id="p2" cx="50%" cy="38%" r="65%"><stop offset="0%" stop-color="#fff59d"/><stop offset="60%" stop-color="#ffd54f"/><stop offset="100%" stop-color="#f9a825"/></radialGradient></defs><ellipse cx="100" cy="170" rx="50" ry="10" fill="rgba(255,213,79,.2)"/><ellipse cx="100" cy="122" rx="40" ry="36" fill="url(#p2)"/><circle cx="100" cy="92" r="38" fill="url(#p2)"/><circle cx="74" cy="102" r="9" fill="rgba(255,120,140,.55)"/><circle cx="126" cy="102" r="9" fill="rgba(255,120,140,.55)"/><circle cx="84" cy="90" r="5" fill="#3a2f1a"/><circle cx="116" cy="90" r="5" fill="#3a2f1a"/><path d="M93 105 Q100 113 107 105" stroke="#5a4012" stroke-width="2.8" fill="none" stroke-linecap="round"/></svg>` },
+  { name:'粉团子', svg:`<svg viewBox="0 0 200 200"><defs><radialGradient id="p3" cx="50%" cy="35%" r="68%"><stop offset="0%" stop-color="#ffe0f4"/><stop offset="55%" stop-color="#ff9de2"/><stop offset="100%" stop-color="#c86dd7"/></radialGradient></defs><ellipse cx="100" cy="170" rx="54" ry="11" fill="rgba(255,157,226,.2)"/><path d="M54 128 C50 78 72 48 100 48 C128 48 150 78 146 128 C142 162 58 162 54 128 Z" fill="url(#p3)"/><circle cx="75" cy="106" r="9" fill="rgba(255,255,255,.45)"/><circle cx="125" cy="106" r="9" fill="rgba(255,255,255,.45)"/><path d="M82 92 Q86 85 90 92" stroke="#5a2a63" stroke-width="2.5" fill="none" stroke-linecap="round"/><path d="M110 92 Q114 85 118 92" stroke="#5a2a63" stroke-width="2.5" fill="none" stroke-linecap="round"/><path d="M94 108 Q100 114 106 108" stroke="#7a2e74" stroke-width="2.5" fill="none" stroke-linecap="round"/><path d="M100 48 Q92 30 104 24 Q108 34 100 48" fill="#ffd4f4"/></svg>` },
+  { name:'星星精灵', svg:`<svg viewBox="0 0 200 200"><defs><radialGradient id="p4" cx="50%" cy="45%" r="65%"><stop offset="0%" stop-color="#fff9c4"/><stop offset="55%" stop-color="#ffe082"/><stop offset="100%" stop-color="#ffb300"/></radialGradient></defs><ellipse cx="100" cy="170" rx="48" ry="10" fill="rgba(255,224,130,.2)"/><polygon points="100,36 118,84 170,84 128,114 144,164 100,134 56,164 72,114 30,84 82,84" fill="url(#p4)" stroke="#fff8d6" stroke-width="3" stroke-linejoin="round"/><circle cx="86" cy="96" r="4.5" fill="#4a3510"/><circle cx="114" cy="96" r="4.5" fill="#4a3510"/><path d="M93 108 Q100 114 107 108" stroke="#5a4212" stroke-width="2.4" fill="none" stroke-linecap="round"/></svg>` },
+  { name:'紫猫', svg:`<svg viewBox="0 0 200 200"><defs><radialGradient id="p5" cx="50%" cy="40%" r="65%"><stop offset="0%" stop-color="#e1c4ff"/><stop offset="55%" stop-color="#b388ff"/><stop offset="100%" stop-color="#7c4dff"/></radialGradient></defs><ellipse cx="100" cy="170" rx="50" ry="10" fill="rgba(179,136,255,.2)"/><ellipse cx="100" cy="120" rx="40" ry="36" fill="url(#p5)"/><polygon points="62,70 72,28 94,58" fill="#c9a6ff"/><polygon points="138,70 128,28 106,58" fill="#c9a6ff"/><circle cx="100" cy="92" r="38" fill="url(#p5)"/><ellipse cx="84" cy="90" rx="5" ry="7" fill="#2c1b47"/><ellipse cx="116" cy="90" rx="5" ry="7" fill="#2c1b47"/><path d="M95 104 Q100 109 105 104" stroke="#3d2563" stroke-width="2.4" fill="none" stroke-linecap="round"/></svg>` }
+];
+/* ---------- 粒子与漂浮光点 ---------- */
+const particles = [];
+const ambientOrbs = [];
+for (let i = 0; i < 46; i++) {
+  ambientOrbs.push({
+    x: Math.random() * W, y: Math.random() * H,
+    r: 1 + Math.random() * 2.2,
+    vx: (Math.random() - 0.5) * 0.22,
+    vy: -0.1 - Math.random() * 0.28,
+    alpha: 0.2 + Math.random() * 0.4
+  });
+}
+
+function spawnParticles(x, y, count = 10, warm = false, spread = 2.2) {
+  const p = PALETTES[state.currentPaletteIndex];
+  const color = warm ? p.accent2 : p.accent;
+  for (let i = 0; i < count; i++) {
+    const ang = Math.random() * Math.PI * 2;
+    const sp = 0.4 + Math.random() * spread;
+    particles.push({
+      x, y,
+      vx: Math.cos(ang) * sp,
+      vy: Math.sin(ang) * sp - 0.25,
+      r: 1 + Math.random() * 2.2,
+      life: 1,
+      decay: 0.01 + Math.random() * 0.014,
+      color
+    });
+  }
+}
+
+/* ---------- 曲风文字与节拍触发 ---------- */
+function setVisualStyle(style, autoDetected = false) {
+  state.visualStyle = style;
+  const map = { calm:'🌙 舒缓/忧伤', pop:'✨ 流行/律动', rock:'⚡ 摇滚/强节奏', ambient:'🌫️ 环境/空灵' };
+  document.getElementById('styleLabel').textContent = `当前律动：${map[style] || style}` + (autoDetected ? '（自动）' : '（手动）');
+}
+
+function triggerBeat(strength = 1) {
+  const now = performance.now();
+  if (now - state.lastBeatTime < 260) return;
+  state.lastBeatTime = now;
+  state.beatCount++;
+
+  // 压低峰值，缓慢柔和展开，不刺眼、不突然蹦开
+  state.pulse = Math.min(0.68, state.pulse + 0.20 * strength);
+  state.companionPulse = Math.min(0.75, state.companionPulse + 0.32 * strength);
+  document.getElementById('beatCounter').textContent = `节拍：${state.beatCount}`;
+
+  if (state.beatCount % 24 === 0) applyPalette(state.currentPaletteIndex + 1);
+
+  // 拍子落点触发全屏有机涟漪（先快后慢缓慢扩散）
+  if (typeof spawnBeatRippleCluster === 'function') {
+    spawnBeatRippleCluster(strength);
+  }
+
+  // 文字基础缓慢冲刷
+  advanceWhispersOnBeat(strength);
+
+  // 照片小人不再4张来回切换，改为单张像素化形象随节拍微缩放震颤
+}
+
+/* ---------- 音乐播放器 ---------- */
+const byId = id => document.getElementById(id);
+const symbols = {
+  note:'M9 17V5l12-2v12M9 9l12-2M9 17a3.5 3 0 1 1-7 0 3.5 3 0 1 1 7 0M21 15a3.5 3 0 1 1-7 0 3.5 3 0 1 1 7 0',
+  phones:'M3 15v-3a9 9 0 0 1 18 0v3M7 13H5a2 2 0 0 0-2 2v3a2 2 0 0 0 2 2h2zM17 13h2a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2h-2z',
+  more:'M4 12h.7m7 0h.7m7 0h.7', down:'m5 9 7 7 7-7', up:'m5 15 7-7 7 7',
+  play:'M7 4l13 8-13 8z', pause:'M8 5v14M16 5v14', next:'M5 5l11 7-11 7zM19 5v14', prev:'M19 5 8 12l11 7zM5 5v14',
+  close:'M6 6l12 12M18 6 6 18', add:'M12 5v14M5 12h14', out:'M6 18 18 6M7 6h11v11',
+  star:'M12 2l3 6.5 7 1-5 5 1 7-6-3.5-6 3.5 1-7-5-5 7-1z',
+  volume:'M3 9h4l5-4v14l-5-4H3zM16 8a6 6 0 0 1 0 8M19 5a10 10 0 0 1 0 14',
+  mic:'M9 5a3 3 0 0 1 6 0v7a3 3 0 0 1-6 0zM5 11a7 7 0 0 0 14 0M12 18v4'
+};
+function icon(key) {
+  const svg = document.createElementNS('http://www.w3.org/2000/svg','svg');
+  svg.setAttribute('class','audioIcon');
+  svg.setAttribute('viewBox','0 0 24 24');
+  svg.setAttribute('aria-hidden','true');
+  const path=document.createElementNS(svg.namespaceURI,'path');
+  path.setAttribute('d', symbols[key]);
+  if (['play','prev','next'].includes(key)) path.setAttribute('fill','currentColor');
+  if (['pause','more'].includes(key)) path.setAttribute('stroke-width','3');
+  svg.append(path);
+  return svg;
+}
+document.querySelectorAll('[data-symbol]').forEach(el=>el.prepend(icon(el.dataset.symbol)));
+function showTools(open) {
+  byId('moreTools').classList.toggle('show', open);
+  byId('btnMore').setAttribute('aria-expanded',String(open));
+}
+byId('btnMore').onclick=()=>showTools(!byId('moreTools').classList.contains('show'));
+document.addEventListener('click',e=>{
+  if (!e.target.closest('#btnMore, #styleSelect')) showTools(false);
+});
+document.addEventListener('keydown',e=>{ if(e.key==='Escape') showTools(false); });
+byId('styleSelect').addEventListener('change',()=>showTools(false));
+for(const sheet of document.querySelectorAll('.audioSheet')) {
+  sheet.querySelector('[data-dismiss]').onclick=()=>sheet.close();
+  sheet.addEventListener('click', e=>{
+    if(e.target!==sheet) return;
+    const r=sheet.getBoundingClientRect();
+    if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom) sheet.close();
+  });
+}
+byId('btnMusic').onclick=byId('miniExpand').onclick=()=>byId('musicSheet').showModal();
+byId('btnServices').onclick=()=>byId('serviceSheet').showModal();
+
+const songs = [];
+const reactiveAudio=byId('songAudio'), plainAudio=byId('directAudio');
+let audio=reactiveAudio, songIndex=-1, songURL='', songContext, songAnalyser, songSource;
+let micRequest=0, playRequest=0, message='', scrub=false;
+const motion={bass:0,mid:0,high:0,level:0,phase:0};
+const session = navigator.mediaSession;
+const isPlaying = ()=> !audio.paused && !audio.ended && !audio.error;
+const currentSong = ()=>songs[songIndex];
+const songTitle = file=>file.name.replace(/\.[^.]+$/,'') || file.name;
+function formatTime(t) {
+  if(!Number.isFinite(t)) return '0:00';
+  return Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0');
+}
+function notice(text='') {
+  byId('musicNotice').hidden=!text;
+  byId('musicNotice').textContent=text;
+}
+function audioStatus(text,active=false) {
+  byId('audioStatus').textContent=text;
+  byId('micDot').classList.toggle('off',!active);
+}
+function setInput(mode,analyser=null) {
+  state.audioMode=mode;
+  state.analyser=analyser;
+  state.freqData=analyser ? new Uint8Array(analyser.frequencyBinCount) : null;
+  state.timeData=analyser ? new Uint8Array(analyser.fftSize) : null;
+  state.rmsHistory=[]; state.bassHistory=[];
+  state.styleVotes={calm:0,pop:0,rock:0,ambient:0};
+  byId('btnMic').classList.toggle('active',mode==='mic'||mode==='pending');
+  byId('btnDemoBeat').classList.toggle('active',mode==='demo');
+  byId('btnMusic').classList.toggle('active',mode==='music');
+  byId('askMic').lastChild.textContent=mode==='mic'?'关闭音乐感应':'开启音乐感应';
+  if(mode==='none') {
+    audioStatus('自然呼吸');
+    if(state.manualStyle==='auto'&&state.visualStyle!=='calm') setVisualStyle('calm',true);
+  }
+}
+function updateProgress() {
+  const length=Number.isFinite(audio.duration)?audio.duration:0;
+  const seek=byId('seekSong');
+  seek.disabled=!length;
+  seek.max=length||1;
+  if(!scrub) seek.value=audio.currentTime||0;
+  const time=formatTime(Number(seek.value));
+  byId('elapsed').textContent=byId('miniTime').textContent=time;
+  byId('duration').textContent=formatTime(length);
+  if(session?.setPositionState && length) {
+    try { session.setPositionState({duration:length,position:Math.min(audio.currentTime,length),playbackRate:audio.playbackRate}); } catch {}
+  }
+}
+function updatePlayer() {
+  const file=currentSong(), running=isPlaying(), title=file?songTitle(file):'选一首喜欢的音乐';
+  byId('mini').hidden=!file;
+  byId('mini').classList.toggle('playing',running);
+  byId('musicSheet').classList.toggle('playing',running);
+  byId('trackName').textContent=byId('miniTitle').textContent=title;
+  byId('trackName').title=title;
+  byId('sourceLabel').textContent=audio===plainAudio?'本地音乐 · 后台优先':'本地音乐 · 粒子联动';
+  if(file&&audio.error) byId('miniTitle').textContent='无法播放 · 请换一首';
+  byId('trackState').textContent=!file?'支持 MP3、WAV、M4A 等格式':message||(running?'正在播放':audio.ended?'已结束':'已暂停');
+  for(const id of ['togglePlay','miniPlay']) {
+    const button=byId(id);
+    button.setAttribute('aria-label',running?'暂停':'播放');
+    button.replaceChildren(icon(running?'pause':'play'));
+    button.disabled=!file;
+  }
+  byId('previousSong').disabled=byId('nextSong').disabled=!file;
+  if(session) {
+    try {
+      session.playbackState=!file?'none':running?'playing':'paused';
+      if(!file) {session.metadata=null; session.setPositionState?.();}
+      else if(window.MediaMetadata && session.metadata?.title!==title)
+        session.metadata=new MediaMetadata({title,album:'指间花园 · 沉浸模式'});
+    } catch {}
+  }
+  updateProgress();
+}
+function renderQueue() {
+  byId('trackCount').textContent=songs.length;
+  const q=byId('queue');
+  q.replaceChildren();
+  songs.forEach((file,i)=>{
+    const row=document.createElement('div');
+    row.className='trackRow'+(i===songIndex?' active':'');
+    const pick=document.createElement('button'), remove=document.createElement('button');
+    pick.className='songPick';
+    pick.textContent=(i+1)+'　'+songTitle(file);
+    pick.title=file.name;
+    pick.onclick=()=>selectTrack(i,true);
+    remove.className='iconBtn';
+    remove.setAttribute('aria-label','移除 '+file.name);
+    remove.append(icon('close'));
+    remove.onclick=()=>{
+      const active=isPlaying();
+      songs.splice(i,1);
+      if(i===songIndex) selectTrack(Math.min(i,songs.length-1),active);
+      else { if(i<songIndex) songIndex--; renderQueue(); }
+    };
+    row.append(pick,remove);
+    q.append(row);
+  });
+}
+function setSessionType(value) {
+  try { if(navigator.audioSession) navigator.audioSession.type=value; } catch {}
+}
+function prepareMusic() {
+  setSessionType('playback');
+  if(audio===plainAudio) return;
+  if(!songContext) {
+    const Context=window.AudioContext||window.webkitAudioContext;
+    songContext=new Context();
+    songAnalyser=songContext.createAnalyser();
+    songAnalyser.fftSize=2048;
+    songAnalyser.smoothingTimeConstant=.68;
+    songAnalyser.connect(songContext.destination);
+    songSource=songContext.createMediaElementSource(reactiveAudio);
+    songSource.connect(songAnalyser);
+    songContext.onstatechange=()=>{
+      if(audio!==reactiveAudio||state.audioMode!=='music') return;
+      if(songContext.state==='running') audioStatus('本地音乐 · 粒子联动',true);
+      else if(!document.hidden && isPlaying()) audioStatus('音频中断，请点暂停再播放，或开启后台优先');
+    };
+  }
+  if(songContext.state!=='running') songContext.resume().catch(()=>notice('无法恢复音频，请开启后台优先。'));
+}
+function stopLocal() {
+  ++playRequest;
+  audio.pause();
+  if(state.audioMode==='music') {
+    setInput('none');
+    if(songContext?.state==='running') songContext.suspend().catch(()=>{});
+    setSessionType('auto');
+    audioStatus('音乐已暂停 · 自然呼吸');
+  }
+  updatePlayer();
+}
+function playLocal() {
+  if(!currentSong()) return;
+  stopMic();
+  stopDemoBeatTimer();
+  const request=++playRequest;
+  message=''; notice();
+  byId('senseBack').hidden=true;
+  try { prepareMusic(); }
+  catch {
+    byId('directMode').checked=true;
+    switchOutput(true);
+    notice('当前浏览器不支持音乐分析，已切换至后台优先。');
+    return;
+  }
+  setInput('music',audio===plainAudio?null:songAnalyser);
+  audioStatus(audio===plainAudio?'后台优先 · 自然呼吸':'本地音乐 · 粒子联动',true);
+  audio.play().catch(err=>{
+    if(request!==playRequest) return;
+    const info=err.name==='NotSupportedError'?'无法播放此文件，请换一首':'播放中断，请点播放继续';
+    stopLocal(); message=info; notice(info); audioStatus(info); updatePlayer();
+  });
+  updatePlayer();
+}
+function unloadTrack() {
+  ++playRequest;
+  audio.pause();
+  audio.removeAttribute('src'); audio.load();
+  if(songURL) URL.revokeObjectURL(songURL);
+  songURL=''; message=''; notice(); scrub=false;
+}
+function selectTrack(i,play,offset=0) {
+  unloadTrack();
+  songIndex=i;
+  if(currentSong()) {
+    songURL=URL.createObjectURL(currentSong());
+    audio.src=songURL;
+    audio.volume=Number(byId('volumeSong').value);
+    if(offset>0) audio.currentTime=offset;
+  }
+  if(play&&currentSong()) playLocal();
+  else stopLocal();
+  renderQueue();
+}
+function switchOutput(forcePlay=false) {
+  const next=byId('directMode').checked?plainAudio:reactiveAudio;
+  if(audio===next) return;
+  const offset=audio.currentTime, play=forcePlay||isPlaying();
+  unloadTrack();
+  if(next===plainAudio&&songContext?.state==='running') songContext.suspend().catch(()=>{});
+  audio=next;
+  selectTrack(songIndex,play,offset);
+}
+function stepSong(direction,automatic=false) {
+  if(!songs.length) return;
+  let index=songIndex;
+  const mode=byId('repeatMode').value;
+  if(mode==='shuffle'&&songs.length>1 && direction>0) index=(index+1+Math.floor(Math.random()*(songs.length-1)))%songs.length;
+  else if(!automatic||mode!=='one') index=(index+direction+songs.length)%songs.length;
+  if(index===songIndex) {audio.currentTime=0; playLocal();}
+  else selectTrack(index,true);
+}
+for(const media of [reactiveAudio,plainAudio]) {
+  for(const event of ['loadedmetadata','timeupdate','durationchange','seeked']) media.addEventListener(event,()=>{
+    if(media===audio) updateProgress();
+  });
+  media.addEventListener('playing',()=>{
+    if(media!==audio||!isPlaying()) return;
+    if(state.audioMode!=='music') {playLocal();return;}
+    message=''; updatePlayer();
+  });
+  media.addEventListener('pause',()=>{
+    if(media!==audio||!media.paused||media.ended||media.error||state.audioMode!=='music') return;
+    stopLocal();
+  });
+  media.addEventListener('ended',()=>{if(media===audio&&media.ended&&state.audioMode==='music') stepSong(1,true);});
+  media.addEventListener('error',()=>{
+    if(media!==audio||!media.error||!currentSong()) return;
+    stopLocal(); message='文件损坏或格式不支持，请换一首';
+    notice(message); updatePlayer();
+    if(state.audioMode==='none') audioStatus(message);
+  });
+}
+byId('importSongs').onclick=()=>byId('musicFiles').click();
+byId('musicFiles').onchange=e=>{
+  const files=Array.from(e.target.files);
+  e.target.value='';
+  if(!files.length) return;
+  const first=!songs.length;
+  songs.push(...files);
+  if(first) selectTrack(0,true);
+  else renderQueue();
+};
+byId('directMode').onchange=()=>switchOutput();
+byId('togglePlay').onclick=byId('miniPlay').onclick=()=>isPlaying()?stopLocal():playLocal();
+byId('previousSong').onclick=()=>stepSong(-1);
+byId('nextSong').onclick=()=>stepSong(1);
+byId('volumeSong').oninput=e=>{
+  audio.volume=Number(e.target.value);
+  if(Math.abs(audio.volume-Number(e.target.value))>.01) notice('此设备请使用系统音量键。');
+};
+byId('seekSong').oninput=e=>{
+  scrub=true;
+  byId('elapsed').textContent=formatTime(Number(e.target.value));
+};
+byId('seekSong').onchange=e=>{
+  scrub=false;
+  if(Number.isFinite(audio.duration)) audio.currentTime=Number(e.target.value);
+  updateProgress();
+};
+byId('seekSong').onpointercancel=()=>{scrub=false;updateProgress();};
+if(session) {
+  const actions={play:playLocal,pause:stopLocal,previoustrack:()=>stepSong(-1),nexttrack:()=>stepSong(1),
+    seekto:e=>{if(Number.isFinite(audio.duration)) audio.currentTime=Math.min(e.seekTime,audio.duration);}};
+  for(const [key,fn] of Object.entries(actions)) {
+    try { session.setActionHandler(key,fn); } catch {}
+  }
+}
+document.addEventListener('visibilitychange',()=>{
+  if(document.hidden) return;
+  if(state.audioMode==='music'&&audio===reactiveAudio&&isPlaying()&&songContext.state!=='running') {
+    songContext.resume().catch(()=>notice('请点击播放恢复音乐，或开启后台优先。'));
+  }
+  updatePlayer();
+});
+/* 仅通过官方 HTTPS 入口跳转，是否唤起 App 由系统决定。 */
+const platforms=[
+  ['网易云音乐','https://music.163.com/','#e84355','M16 3c-6 0-10 16-2 13 5-2-1-11-7-8-8 4-3 15 6 13 9-2 10-13 4-14'],
+  ['QQ 音乐','https://y.qq.com/','#0aa984','M11 15V4l7 5M11 15a4 3.5 0 1 1-8 0 4 3.5 0 1 1 8 0M15 19c6-3 7-7 5-9'],
+  ['酷狗音乐','https://www.kugou.com/','#268bea','M6 4v16M18 4 7 13m5-4 7 11'],
+  ['Apple Music','https://music.apple.com/','#ee527d',symbols.note],
+  ['Spotify','https://open.spotify.com/','#129855','M3 7q10-4 18 1M5 12q7-3 14 1M6 17q6-2 11 1']
+];
+const favoriteKey='garden.music.favorite';
+let preferred='';
+try { preferred=localStorage.getItem(favoriteKey)||''; } catch {}
+function renderProviders() {
+  const list=byId('providers');
+  list.replaceChildren();
+  platforms.forEach(([name,url,color,path])=>{
+    const row=document.createElement('div'), link=document.createElement('a');
+    row.className='serviceRow';
+    link.href=url; link.target='_blank'; link.rel='noopener noreferrer';
+    const badge=document.createElement('span');
+    badge.className='serviceBadge'; badge.style.background=color;
+    const mark=icon('note'); mark.firstChild.setAttribute('d',path);
+    mark.firstChild.setAttribute('stroke-width','2.4');
+    badge.append(mark);
+    link.append(badge,name,icon('out'));
+    link.onclick=()=>{
+      if(state.audioMode==='music') stopLocal();
+      if(state.audioMode==='demo') stopDemoBeatTimer();
+      stopMic();
+      byId('serviceSheet').close();
+      byId('senseBack').hidden=false;
+    };
+    const favorite=document.createElement('button');
+    favorite.className='iconBtn favorite';
+    favorite.setAttribute('aria-pressed',String(preferred===name));
+    favorite.setAttribute('aria-label','置顶'+name);
+    favorite.append(icon('star'));
+    favorite.onclick=()=>{
+      preferred=preferred===name?'':name;
+      try { localStorage.setItem(favoriteKey,preferred); } catch {}
+      renderProviders();
+      Array.from(list.querySelectorAll('button')).find(b=>b.getAttribute('aria-label')==='置顶'+name)?.focus();
+    };
+    row.append(link,favorite);
+    if(preferred===name) list.prepend(row); else list.append(row);
+  });
+}
+renderProviders();
+byId('dismissSense').onclick=()=>byId('senseBack').hidden=true;
+byId('askMic').onclick=byId('senseBtn').onclick=()=>{
+  byId('serviceSheet').close();
+  byId('btnMic').click();
+};
+
+/* 麦克风与本地音频使用独立上下文，过期的授权请求不会抢占新音源。 */
+function stopMic() {
+  ++micRequest;
+  if(state.micStream) state.micStream.getTracks().forEach(t=>t.stop());
+  state.micStream=null;
+  if(state.audioCtx) state.audioCtx.close().catch(()=>{});
+  state.audioCtx=null; state.gainNode=null;
+  if(['pending','mic'].includes(state.audioMode)) setInput('none');
+}
+async function startMic() {
+  stopLocal();
+  stopDemoBeatTimer();
+  stopMic();
+  const ticket=micRequest;
+  byId('senseBack').hidden=true;
+  setInput('pending');
+  audioStatus('等待麦克风授权');
+  try {
+    if(!navigator.mediaDevices?.getUserMedia) throw new Error('No microphone access');
+    const context=state.audioCtx=new (window.AudioContext||window.webkitAudioContext)();
+    context.resume().catch(()=>{});
+    const stream=await navigator.mediaDevices.getUserMedia({
+      audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:true}
+    });
+    if(ticket!==micRequest) {stream.getTracks().forEach(t=>t.stop());return;}
+    state.micStream=stream;
+    stream.getAudioTracks()[0].onended=()=>{if(ticket===micRequest) stopMic();};
+    const gain=state.gainNode=context.createGain();
+    gain.gain.value=3.2;
+    const analyser=context.createAnalyser();
+    analyser.fftSize=512; analyser.smoothingTimeConstant=.72;
+    context.createMediaStreamSource(stream).connect(gain).connect(analyser);
+    setInput('mic',analyser);
+    audioStatus('麦克风感应中 · 请外放音乐',true);
+  } catch {
+    if(ticket!==micRequest) return;
+    stopMic();
+    audioStatus('麦克风不可用，请检查授权或导入音乐');
+  }
+}
+function stopDemoBeatTimer() {
+  clearTimeout(state.demoBeatTimer); state.demoBeatTimer=null;
+  if(state.audioMode==='demo') setInput('none');
+}
+function startDemoBeat() {
+  stopLocal(); stopMic(); stopDemoBeatTimer();
+  byId('senseBack').hidden=true;
+  setInput('demo');
+  audioStatus('内置节拍演示 · 无音乐',true);
+  const beats=[[1.35,280],[.75,340],[1.05,310],[.65,310],[1.25,320],[.7,320],[.95,320],[.6,300]];
+  let i=0;
+  function tick(){
+    if(state.audioMode!=='demo') return;
+    const [strength,delay]=beats[i++%beats.length];
+    if(!document.hidden) triggerBeat(strength);
+    state.demoBeatTimer=setTimeout(tick,delay);
+  }
+  tick();
+}
+byId('btnMic').onclick=()=>['mic','pending'].includes(state.audioMode)?stopMic():startMic();
+byId('btnDemoBeat').onclick=()=>state.audioMode==='demo'?stopDemoBeatTimer():startDemoBeat();
+setInput('none'); updatePlayer();
+
+/* ---------- 节拍与曲风自动识别（带平滑防误判） ---------- */
+function analyseAudioLoop() {
+  if (!document.hidden && state.analyser && state.freqData) {
+    state.analyser.getByteFrequencyData(state.freqData);
+    state.analyser.getByteTimeDomainData(state.timeData);
+
+    let bass = 0, mid = 0, high = 0, total = 0;
+    const len = state.freqData.length;
+    for (let i = 0; i < len; i++) {
+      const v = state.freqData[i];
+      total += v;
+      if (i < len * 0.16) bass += v;
+      else if (i < len * 0.55) mid += v;
+      else high += v;
+    }
+    const bassAvg = bass / (len * 0.16);
+    const midAvg = mid / (len * 0.39);
+    const highAvg = high / (len * 0.45);
+    const totalAvg = total / len;
+
+    let sumSq = 0;
+    for (let i = 0; i < state.timeData.length; i++) {
+      const n = (state.timeData[i] - 128) / 128;
+      sumSq += n * n;
+    }
+    const rms = Math.sqrt(sumSq / state.timeData.length) * 100;
+
+    // 独立计算真实频段，曲风投票保留原有频段比例。
+    const hz=state.analyser.context.sampleRate/state.analyser.fftSize;
+    function amplitude(from,to) {
+      const first=Math.max(1,Math.floor(from/hz)), end=Math.min(len,Math.ceil(to/hz));
+      let sum=0;
+      for(let i=first;i<end;i++) sum+=state.freqData[i];
+      return sum/Math.max(1,end-first);
+    }
+    const lowEnergy=amplitude(35,220);
+    motion.bass+=(lowEnergy/255-motion.bass)*.19;
+    motion.mid+=(amplitude(220,2300)/255-motion.mid)*.12;
+    motion.high+=(amplitude(2300,10500)/255-motion.high)*.15;
+    motion.level+=(Math.min(1,rms*.075+motion.mid*.65)-motion.level)*.12;
+    const beatBass=state.audioMode==='music'?lowEnergy:bassAvg;
+    state.rmsHistory.push(rms);
+    if (state.rmsHistory.length > 45) state.rmsHistory.shift();
+    state.bassHistory.push(beatBass);
+    if (state.bassHistory.length > 45) state.bassHistory.shift();
+
+    const avgRms = state.rmsHistory.reduce((a, b) => a + b, 0) / state.rmsHistory.length;
+    const avgBass = state.bassHistory.reduce((a, b) => a + b, 0) / state.bassHistory.length;
+
+    const bassRatio = bassAvg / (totalAvg + 1);
+    const energy = Math.max(totalAvg * 0.65, rms * 1.6);
+
+    /* 自适应节拍：相对本底突然抬升才触发，灵敏度更高 */
+    const peakRms = rms > Math.max(1.2, avgRms * 1.28 + 0.4);
+    const peakBass = beatBass > Math.max(2.0, avgBass * 1.32 + 0.5);
+    if (peakRms || peakBass) {
+      const strength = 0.85 + Math.min(0.65, (rms + bassAvg) / 80);
+      triggerBeat(strength);
+    }
+
+    /* 自动曲风：连续投票、间隔检查，避免全卡摇滚 */
+    if (state.manualStyle === 'auto' && state.rmsHistory.length >= 20) {
+      const now = performance.now();
+      if (now - state.lastStyleCheck > 800) {
+        state.lastStyleCheck = now;
+        let guess = 'calm';
+        if (energy < 5 && bassRatio < 0.22) guess = 'ambient';
+        else if (energy > 24 && bassRatio > 0.36 && highAvg > 8) guess = 'rock';
+        else if (energy > 12 && midAvg >= bassAvg * 0.7) guess = 'pop';
+        else guess = 'calm';
+
+        state.styleVotes[guess] = (state.styleVotes[guess] || 0) + 1;
+        const totalVotes = Object.values(state.styleVotes).reduce((a, b) => a + b, 0);
+        if (totalVotes >= 4) {
+          let best = 'calm', bestCount = -1;
+          for (const k in state.styleVotes) {
+            if (state.styleVotes[k] > bestCount) { bestCount = state.styleVotes[k]; best = k; }
+          }
+          if (best !== state.visualStyle) setVisualStyle(best, true);
+          state.styleVotes = { calm:0, pop:0, rock:0, ambient:0 };
+        }
+      }
+    }
+  }
+  requestAnimationFrame(analyseAudioLoop);
+}
+requestAnimationFrame(analyseAudioLoop);
+/* =========================================================
+   心里话：无框纯发光字 + 环绕随机出现 + 节拍渐进冲刷
+   ========================================================= */
+const whisperZone = document.getElementById('whisperZone');
+const whisperInput = document.getElementById('whisperInput');
+const stageEl = document.getElementById('stage');
+
+function getStageCenter() {
+  const rect = stageEl.getBoundingClientRect();
+  return { cx: rect.left + rect.width / 2, cy: rect.top + rect.height / 2, w: rect.width, h: rect.height };
+}
+
+function getRandomAroundDollPos() {
+  const { cx, cy, w, h } = getStageCenter();
+  const minDim = Math.min(w, h);
+  const minR = Math.min(135, minDim * 0.31);
+  const maxR = Math.min(350, minDim * 0.54);
+  const angle = Math.random() * Math.PI * 2;
+  const r = minR + Math.random() * Math.max(30, maxR - minR);
+  let x = cx + Math.cos(angle) * r;
+  let y = cy + Math.sin(angle) * r * 0.85;
+  const sRect = stageEl.getBoundingClientRect();
+  const padX = 85, padY = 55;
+  x = Math.max(sRect.left + padX, Math.min(sRect.right - padX, x));
+  y = Math.max(sRect.top + padY, Math.min(sRect.bottom - padY, y));
+  return { x, y };
+}
+
+function sendWhisper(textOverride, isReplay = false) {
+  const text = (textOverride !== undefined ? textOverride : whisperInput.value).trim();
+  if (!text) return;
+  if (!isReplay) whisperInput.value = '';
+
+  const pos = getRandomAroundDollPos();
+  const el = document.createElement('div');
+  el.className = 'whisper-item';
+  el.textContent = text;
+  el.style.left = pos.x + 'px';
+  el.style.top = pos.y + 'px';
+  el.style.opacity = '1';
+  el.style.filter = 'blur(0px)';
+  el.style.transform = 'translate(-50%,-50%) scale(1)';
+  whisperZone.appendChild(el);
+
+  const item = {
+    id: 'w_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+    text, el, x: pos.x, y: pos.y,
+    washes: 0, dissolving: false, gone: false, isReplay,
+    createdAt: Date.now()
+  };
+  state.whispers.push(item);
+  if (!isReplay) state.sessionEvents.push({ t: Date.now() - state.sessionStart, text });
+
+  updateWhisperCount();
+  spawnParticles(pos.x, pos.y, 10, false, 1.5);
+}
+
+function getCurrentTargetBeats() {
+  return DEMO_SPEED_CONFIG.enabled
+    ? DEMO_SPEED_CONFIG.fastBeatsToDissolve
+    : DEMO_SPEED_CONFIG.normalBeatsToDissolve;
+}
+
+function advanceWhispersOnBeat(strength = 1) {
+  if (state.replay.active) return;
+  const targetBeats = getCurrentTargetBeats();
+  const center = getStageCenter();
+
+  state.whispers.forEach(w => {
+    if (w.gone || w.dissolving || w.isReplay) return;
+
+    // 每次节拍只轻微冲刷一点，涟漪扫过时会额外叠加，形成慢慢变淡
+    w.washes += 0.75 * Math.min(1.2, strength);
+
+    const p = Math.min(1, w.washes / targetBeats);
+
+    // 缓慢向外、向上飘，幅度柔和
+    const dx = w.x - center.cx;
+    const dy = w.y - center.cy;
+    const dist = Math.hypot(dx, dy) || 1;
+    const drift = 0.35 + p * 1.15;
+    w.x += (dx / dist) * drift + (Math.random() - 0.5) * 0.8;
+    w.y -= 0.55 + p * 1.1 + strength * 0.25;
+
+    const opacity = Math.max(0, 1 - p * 0.95);
+    const blur = p * 6.8;
+    const scale = 1 + p * 0.10;
+
+    w.el.style.left = w.x + 'px';
+    w.el.style.top = w.y + 'px';
+    w.el.style.opacity = opacity.toFixed(3);
+    w.el.style.filter = `blur(${blur.toFixed(1)}px)`;
+    w.el.style.transform = `translate(-50%,-50%) scale(${scale.toFixed(3)})`;
+
+    // 偶尔掉出很轻的微粒，营造被慢慢冲散的感觉
+    if (w.washes % 4 < 0.9 && Math.random() < 0.28) {
+      spawnParticles(w.x + (Math.random() - 0.5) * 26, w.y + 6, 2 + Math.floor(p * 4), true, 1.1);
+    }
+
+    if (p >= 1) {
+      w.dissolving = true;
+      spawnParticles(w.x, w.y, 12, true, 1.8);
+      setTimeout(() => {
+        w.gone = true;
+        if (w.el && w.el.parentNode) w.el.parentNode.removeChild(w.el);
+        state.whispers = state.whispers.filter(item => item.id !== w.id);
+        updateWhisperCount();
+      }, 420);
+    }
+  });
+}
+
+function updateWhisperCount() {
+  const active = state.whispers.filter(w => !w.gone).length;
+  document.getElementById('whisperCount').textContent = `心里话：${active} 句`;
+}
+
+/* =========================================================
+   陪伴玩偶：5预设 + 4方向照片像素小人（平滑360拖动）
+   ========================================================= */
+const dollPreset = document.getElementById('dollPreset');
+const photoCompanion = document.getElementById('photoCompanion');
+const photoFrame = document.getElementById('photoFrame');
+const companionHalo = document.getElementById('companionHalo');
+const companionWrap = document.getElementById('companionWrap');
+const presetRow = document.getElementById('presetRow');
+
+state.photoAngle = 0;
+state.photoTilt = 0;
+state.photoTiltTarget = 0;
+let photoLayerA = null, photoLayerB = null;
+
+function ensurePhotoLayers() {
+  if (!photoFrame) return;
+  if (!photoLayerA) {
+    photoFrame.innerHTML = '';
+    photoLayerA = document.createElement('div');
+    photoLayerB = document.createElement('div');
+    [photoLayerA, photoLayerB].forEach(el => {
+      el.style.cssText = 'position:absolute;inset:0;background-size:cover;background-position:center;background-repeat:no-repeat;image-rendering:pixelated;transition:opacity .08s linear;';
+      photoFrame.appendChild(el);
+    });
+  }
+}
+
+function renderPresetDolls() {
+  presetRow.innerHTML = '';
+  PRESET_DOLLS.forEach((doll, idx) => {
+    const div = document.createElement('div');
+    div.className = 'preset-item' + (state.companionMode === 'preset' && state.currentPresetIndex === idx ? ' active' : '');
+    div.innerHTML = doll.svg + `<span>${doll.name}</span>`;
+    div.onclick = () => {
+      state.currentPresetIndex = idx;
+      state.companionMode = 'preset';
+      dollPreset.innerHTML = doll.svg;
+      dollPreset.style.display = 'flex';
+      photoCompanion.style.display = 'none';
+      renderPresetDolls();
+      closeModal('companionModal');
+    };
+    presetRow.appendChild(div);
+  });
+}
+
+/* 自动弱背景抠图 + 像素低脂化 + 圆形边缘淡出 */
+function processToPixelCutout(imgSrc, callback) {
+  const img = new Image();
+  img.onload = () => {
+    const grid = 56;
+    const c = document.createElement('canvas');
+    c.width = grid; c.height = grid;
+    const g = c.getContext('2d');
+    g.imageSmoothingEnabled = false;
+
+    const s = Math.min(img.width, img.height);
+    const sx = (img.width - s) / 2;
+    const sy = (img.height - s) / 2;
+    g.drawImage(img, sx, sy, s, s, 0, 0, grid, grid);
+
+    const d = g.getImageData(0, 0, grid, grid);
+    const px = d.data;
+    const corners = [[0,0],[grid-1,0],[0,grid-1],[grid-1,grid-1]].map(([x,y]) => {
+      const i = (y * grid + x) * 4;
+      return [px[i], px[i+1], px[i+2]];
+    });
+    const bg = [0,1,2].map(k => (corners[0][k]+corners[1][k]+corners[2][k]+corners[3][k])/4);
+
+    for (let y = 0; y < grid; y++) {
+      for (let x = 0; x < grid; x++) {
+        const i = (y * grid + x) * 4;
+        const r = px[i], gg = px[i+1], b = px[i+2];
+        const distBg = Math.hypot(r - bg[0], gg - bg[1], b - bg[2]);
+        const distCenter = Math.hypot((x - grid/2)/(grid/2), (y - grid/2)/(grid/2));
+
+        let a = 255;
+        if (distBg < 82) a = Math.min(a, (distBg / 82) * 160);
+        if (distCenter > 0.78) {
+          const edge = Math.max(0, 1 - (distCenter - 0.78) / 0.18);
+          a = Math.min(a, edge * 255);
+        }
+        if (distBg >= 82) {
+          px[i] = Math.min(255, r * 1.12);
+          px[i+1] = Math.min(255, gg * 1.07);
+          px[i+2] = Math.min(255, b * 1.16);
+        }
+        px[i+3] = Math.max(0, Math.min(255, a));
+      }
+    }
+    g.putImageData(d, 0, 0);
+
+    const out = document.createElement('canvas');
+    out.width = 96; out.height = 96;
+    const og = out.getContext('2d');
+    og.imageSmoothingEnabled = false;
+    og.drawImage(c, 0, 0, grid, grid, 0, 0, 96, 96);
+    callback(out.toDataURL('image/png'));
+  };
+  img.src = imgSrc;
+}
+
+function updatePhotoFrame() {
+  if (!state.photoFrames.length) return;
+  ensurePhotoLayers();
+  const n = state.photoFrames.length;
+  if (n === 1) {
+    photoLayerA.style.backgroundImage = `url("${state.photoFrames[0]}")`;
+    photoLayerA.style.opacity = '1';
+    photoLayerB.style.opacity = '0';
+    return;
+  }
+  const angle = ((state.photoAngle % 360) + 360) % 360;
+  const pos = (angle / 360) * n;
+  const i0 = Math.floor(pos) % n;
+  const i1 = (i0 + 1) % n;
+  let frac = pos - Math.floor(pos);
+  frac = frac * frac * (3 - 2 * frac); // 平滑过渡
+
+  photoLayerA.style.backgroundImage = `url("${state.photoFrames[i0]}")`;
+  photoLayerA.style.opacity = '1';
+  photoLayerB.style.backgroundImage = `url("${state.photoFrames[i1]}")`;
+  photoLayerB.style.opacity = frac.toFixed(3);
+}
+
+document.querySelectorAll('#slotGrid .slot').forEach(slot => {
+  const dir = Number(slot.dataset.dir);
+  const input = slot.querySelector('input');
+  const thumb = slot.querySelector('.slot-thumb');
+  input.addEventListener('change', e => {
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      state.tempPhotoSlots[dir] = reader.result;
+      thumb.style.backgroundImage = `url("${reader.result}")`;
+      slot.classList.add('has-img');
+    };
+    reader.readAsDataURL(file);
+  });
+});
+
+document.getElementById('btnApplyPhotos').addEventListener('click', () => {
+  const rawFrames = state.tempPhotoSlots.filter(Boolean);
+  if (!rawFrames.length) {
+    alert('请至少上传一张玩偶照片（建议按正面、左面、背面、右面各传一张）');
+    return;
+  }
+  const processed = [];
+  let pending = rawFrames.length;
+  rawFrames.forEach(src => {
+    processToPixelCutout(src, url => {
+      processed.push(url);
+      pending--;
+      if (pending === 0) {
+        // 按上传方向顺序排序（如果用户按0-3传）
+        const ordered = [];
+        state.tempPhotoSlots.forEach(s => { if (s) ordered.push(s); });
+        // 用映射结果
+        state.photoFrames = processed;
+        state.photoAngle = 0;
+        state.companionMode = 'photo';
+        dollPreset.style.display = 'none';
+        photoCompanion.style.display = 'flex';
+        updatePhotoFrame();
+        closeModal('companionModal');
+      }
+    });
+  });
+});
+
+/* 拖动实现自由360旋转 */
+companionWrap.addEventListener('pointerdown', e => {
+  if (state.companionMode !== 'photo') return;
+  state.isDraggingPhoto = true;
+  state.lastPointerX = e.clientX;
+});
+window.addEventListener('pointermove', e => {
+  if (!state.isDraggingPhoto) return;
+  const dx = e.clientX - state.lastPointerX;
+  state.lastPointerX = e.clientX;
+  if (state.photoFrames.length > 1) {
+    state.photoAngle = (state.photoAngle + dx * 0.9 + 360) % 360;
+    updatePhotoFrame();
+  } else {
+    state.photoTiltTarget = Math.max(-14, Math.min(14, state.photoTiltTarget + dx * 0.35));
+  }
+});
+window.addEventListener('pointerup', () => {
+  state.isDraggingPhoto = false;
+  state.photoTiltTarget = 0;
+});
+const STORAGE_KEY = 'zhijian_garden_memories_v3';
+function getMemories() {
+  try { return JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]'); } catch { return []; }
+}
+function setMemories(list) { localStorage.setItem(STORAGE_KEY, JSON.stringify(list)); }
+let pendingMemoryData = null;
+
+const STICKY_STYLES = [
+  'linear-gradient(145deg,#fff3b0,#ffd166)',
+  'linear-gradient(145deg,#ffd6e7,#ff9de2)',
+  'linear-gradient(145deg,#c9f7ff,#8ef0ff)',
+  'linear-gradient(145deg,#d8ffd6,#7cffcb)',
+  'linear-gradient(145deg,#e2d4ff,#b388ff)',
+  'linear-gradient(145deg,#ffe0c2,#ffb86c)'
+];
+
+function openSaveMemoryFlow() {
+  const events = state.sessionEvents.slice();
+  if (!events.length) {
+    alert('还没有写下心里话，先写几句再结束存入回忆墙吧～');
+    return;
+  }
+  pendingMemoryData = {
+    duration: Date.now() - state.sessionStart,
+    events,
+    paletteIndex: state.currentPaletteIndex
+  };
+  document.getElementById('memoryNameInput').value = '';
+  openModal('nameModal');
+}
+
+function confirmSaveMemory() {
+  const name = document.getElementById('memoryNameInput').value.trim() || '未命名回忆';
+  if (!pendingMemoryData) return;
+  const list = getMemories();
+  list.unshift({
+    id: 'm_' + Date.now(),
+    name,
+    date: new Date().toLocaleString('zh-CN', { year:'numeric', month:'2-digit', day:'2-digit', hour:'2-digit', minute:'2-digit' }),
+    duration: pendingMemoryData.duration,
+    paletteIndex: pendingMemoryData.paletteIndex,
+    events: pendingMemoryData.events,
+    colorIndex: list.length % STICKY_STYLES.length
+  });
+  setMemories(list);
+  pendingMemoryData = null;
+  closeModal('nameModal');
+
+  whisperZone.innerHTML = '';
+  state.whispers = [];
+  state.sessionEvents = [];
+  state.sessionStart = Date.now();
+  updateWhisperCount();
+
+  renderMemoryWall();
+  openModal('wallModal');
+}
+
+function escapeHtml(str) {
+  return String(str).replace(/[&<>"']/g, s => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[s]));
+}
+
+function renderMemoryWall() {
+  const list = getMemories();
+  const noteWall = document.getElementById('noteWall');
+  const noteDetail = document.getElementById('noteDetail');
+  noteDetail.style.display = 'none';
+  noteDetail.innerHTML = '';
+  noteWall.innerHTML = '';
+
+  if (!list.length) {
+    noteWall.innerHTML = '<div class="empty-tip" style="grid-column:1/-1">回忆墙还是空的，结束一次冥想并命名后，这里会贴上一张正方形便签。</div>';
+    return;
+  }
+
+  list.forEach((mem, idx) => {
+    const note = document.createElement('div');
+    note.className = 'note-square';
+    const bg = STICKY_STYLES[(mem.colorIndex !== undefined ? mem.colorIndex : idx) % STICKY_STYLES.length];
+    note.style.background = bg;
+    note.style.transform = `rotate(${idx % 2 === 0 ? -1.5 : 1.5}deg)`;
+    note.innerHTML = `
+      <div class="note-pin"></div>
+      <div class="note-sq-name">${escapeHtml(mem.name)}</div>
+      <div class="note-sq-wave"></div>
+      <div class="note-sq-date">${escapeHtml(mem.date)}</div>
+    `;
+    note.onclick = () => showNoteDetail(mem);
+    noteWall.appendChild(note);
+  });
+}
+
+function showNoteDetail(mem) {
+  const noteDetail = document.getElementById('noteDetail');
+  noteDetail.style.display = 'block';
+  const lines = (mem.events || []).map(e => `<div>· ${escapeHtml(e.text)}</div>`).join('');
+  noteDetail.innerHTML = `
+    <div style="font-weight:700;font-size:15px;margin-bottom:4px;">📌 ${escapeHtml(mem.name)}</div>
+    <div style="color:rgba(255,255,255,.7);font-size:12px;margin-bottom:8px;">时间：${escapeHtml(mem.date)}</div>
+    <div style="max-height:110px;overflow-y:auto;margin-bottom:10px;">${lines || '（无文字记录）'}</div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;">
+      <button class="btn small" id="btnReplayNormalDetail">▶️ 原速回放</button>
+      <button class="btn small" id="btnReplayFastDetail">⏩ 快速回放</button>
+    </div>
+  `;
+  document.getElementById('btnReplayNormalDetail').onclick = () => replayMemory(mem, false);
+  document.getElementById('btnReplayFastDetail').onclick = () => replayMemory(mem, true);
+}
+
+/* =========================================================
+   回忆回放：进度条 + 暂停/结束 + 明确结束提示
+   ========================================================= */
+const replayBar = document.getElementById('replayBar');
+const replayProgressInner = document.getElementById('replayProgressInner');
+const replayTimeText = document.getElementById('replayTimeText');
+const replayEndBanner = document.getElementById('replayEndBanner');
+const replayTitle = document.getElementById('replayTitle');
+const replayModeTag = document.getElementById('replayModeTag');
+const btnReplayPause = document.getElementById('btnReplayPause');
+
+function replayMemory(mem, fast) {
+  closeModal('wallModal');
+  whisperZone.innerHTML = '';
+  state.whispers = [];
+  updateWhisperCount();
+
+  const events = (mem.events || []).slice();
+  if (!events.length) return;
+
+  applyPalette(mem.paletteIndex || 0);
+
+  const rawDur = Math.max(1000, mem.duration || events[events.length - 1].t || 6000);
+  let totalMs;
+  if (fast) totalMs = Math.max(5000, Math.min(14000, rawDur / 4));
+  else totalMs = Math.max(8000, Math.min(60000, rawDur));
+
+  const baseT = events[0].t || 0;
+  const spanT = Math.max(1000, (events[events.length - 1].t || 0) - baseT);
+  const scheduled = events.map((ev, idx) => {
+    const norm = events.length === 1 ? 0.08 : Math.min(0.86, 0.08 + ((ev.t - baseT) / spanT) * 0.72);
+    return { ...ev, norm, idx, spawned: false };
+  });
+
+  if (state.replay.raf) cancelAnimationFrame(state.replay.raf);
+  state.replay = {
+    active: true, mem, fast, paused: false,
+    totalMs, elapsed: 0, lastFrame: performance.now(),
+    scheduled, ended: false, raf: null
+  };
+
+  replayTitle.textContent = `正在回放：${mem.name}`;
+  replayModeTag.textContent = fast ? '⏩ 快速回放' : '▶️ 原速回放';
+  replayProgressInner.style.width = '0%';
+  replayTimeText.textContent = '0%';
+  replayEndBanner.classList.remove('show');
+  btnReplayPause.textContent = '⏸ 暂停';
+  replayBar.classList.add('show');
+
+  state.replay.raf = requestAnimationFrame(replayTick);
+}
+
+function spawnReplayWhisper(ev) {
+  const pos = getRandomAroundDollPos();
+  const el = document.createElement('div');
+  el.className = 'whisper-item';
+  el.textContent = ev.text;
+  el.style.left = pos.x + 'px';
+  el.style.top = pos.y + 'px';
+  el.style.opacity = '1';
+  el.style.filter = 'blur(0px)';
+  el.style.transform = 'translate(-50%,-50%) scale(1)';
+  whisperZone.appendChild(el);
+
+  const item = {
+    id: 'rp_' + ev.idx + '_' + Date.now(),
+    text: ev.text, el, x: pos.x, y: pos.y,
+    dissolving: false, gone: false, isReplay: true,
+    replayStartMs: state.replay.elapsed
+  };
+  state.whispers.push(item);
+  updateWhisperCount();
+  spawnParticles(pos.x, pos.y, 10, false, 1.5);
+}
+
+function replayTick(now) {
+  const rp = state.replay;
+  if (!rp.active) return;
+  const dt = Math.min(100, now - rp.lastFrame);
+  rp.lastFrame = now;
+  if (!rp.paused && !rp.ended) rp.elapsed += dt;
+
+  const ratio = Math.min(1, rp.elapsed / rp.totalMs);
+  replayProgressInner.style.width = (ratio * 100).toFixed(1) + '%';
+  replayTimeText.textContent = Math.round(ratio * 100) + '%';
+
+  rp.scheduled.forEach(ev => {
+    if (!ev.spawned && ratio >= ev.norm) { ev.spawned = true; spawnReplayWhisper(ev); }
+  });
+
+  state.whispers.forEach(w => {
+    if (w.gone || !w.isReplay) return;
+    const age = Math.max(0, (rp.elapsed - (w.replayStartMs || 0)) / rp.totalMs);
+    const wash = Math.min(1, age * 2.8);
+    w.y -= 0.12;
+    w.el.style.top = w.y + 'px';
+    w.el.style.opacity = Math.max(0, 1 - wash * 0.95).toFixed(3);
+    w.el.style.filter = `blur(${(wash * 6).toFixed(1)}px)`;
+    if (wash >= 1 && !w.dissolving) {
+      w.dissolving = true;
+      spawnParticles(w.x, w.y, 14, true, 2.0);
+      setTimeout(() => {
+        w.gone = true;
+        if (w.el && w.el.parentNode) w.el.parentNode.removeChild(w.el);
+        state.whispers = state.whispers.filter(item => item.id !== w.id);
+        updateWhisperCount();
+      }, 400);
+    }
+  });
+
+  if (ratio >= 1 && !rp.ended) {
+    rp.ended = true;
+    replayEndBanner.classList.add('show');
+  }
+  if (rp.active && !rp.ended) rp.raf = requestAnimationFrame(replayTick);
+}
+
+function stopReplay(clearWhispers = true) {
+  if (state.replay.raf) cancelAnimationFrame(state.replay.raf);
+  state.replay.active = false;
+  state.replay.paused = false;
+  state.replay.ended = false;
+  state.replay.raf = null;
+  replayBar.classList.remove('show');
+  replayEndBanner.classList.remove('show');
+  if (clearWhispers) {
+    whisperZone.innerHTML = '';
+    state.whispers = [];
+    updateWhisperCount();
+  }
+}
+
+btnReplayPause.addEventListener('click', () => {
+  if (!state.replay.active || state.replay.ended) return;
+  state.replay.paused = !state.replay.paused;
+  btnReplayPause.textContent = state.replay.paused ? '▶️ 继续' : '⏸ 暂停';
+  state.replay.lastFrame = performance.now();
+});
+document.getElementById('btnReplayStop').addEventListener('click', () => stopReplay(true));
+document.getElementById('btnExitReplayEnd').addEventListener('click', () => stopReplay(true));
+/* =========================================================
+   四曲风克制柔和视觉渲染 v5（同屏最多3个，不卡不刺眼）
+   ========================================================= */
+function hexToRgba(hex, alpha) {
+  const h = hex.replace('#', '');
+  const bigint = parseInt(h.length === 3 ? h.split('').map(c => c + c).join('') : h, 16);
+  const r = (bigint >> 16) & 255, g = (bigint >> 8) & 255, b = bigint & 255;
+  return `rgba(${r},${g},${b},${alpha})`;
+}
+
+const fxItems = []; // 统一存放涟漪/丝带/花苞/星云，严格限流最多3个
+let lastOuterFxAt = 0;
+let ribbonPhase = 0;
+
+function trimFxItems() {
+  while (fxItems.length > 3) fxItems.shift();
+}
+
+function spawnBeatRippleCluster(strength = 1) {
+  const style = state.visualStyle;
+  const pal = PALETTES[state.currentPaletteIndex];
+  const now = performance.now();
+  const minSide = Math.min(W, H);
+
+  if (style === 'calm') {
+    fxItems.push({
+      type: 'ripple',
+      x: W * 0.5, y: H * 0.48,
+      r: 18, maxR: minSide * 0.56,
+      alpha: 0.46 + Math.min(0.12, strength * 0.07),
+      duration: 6400, color: pal.accent, color2: pal.accent2,
+      born: now, washedTexts: new Set(), strength
+    });
+    if (Math.random() < 0.55) {
+      fxItems.push({
+        type: 'ripple',
+        x: W * (Math.random() < 0.5 ? 0.22 : 0.78),
+        y: H * (0.28 + Math.random() * 0.42),
+        r: 10, maxR: minSide * 0.28,
+        alpha: 0.26, duration: 5200,
+        color: pal.accent2, color2: pal.accent,
+        born: now, washedTexts: new Set(), strength: strength * 0.75
+      });
+    }
+    trimFxItems(); return;
+  }
+
+  if (style === 'pop') {
+    fxItems.push({
+      type: 'ribbon',
+      y: H * 0.48,
+      amp: 42 + Math.min(22, strength * 14),
+      life: 1, decay: 0.0052,
+      color: pal.accent, color2: pal.accent2,
+      born: now, washedTexts: new Set(), strength
+    });
+    trimFxItems(); return;
+  }
+
+  if (style === 'rock') {
+    fxItems.push({
+      type: 'bloom',
+      x: W * 0.5, y: H * 0.47,
+      r: 75, maxR: minSide * 0.64,
+      alpha: 0.58 + Math.min(0.16, strength * 0.08),
+      duration: 3400, color: pal.accent, color2: pal.accent2,
+      born: now, washedTexts: new Set(), strength
+    });
+    trimFxItems(); return;
+  }
+
+  fxItems.push({
+    type: 'mist',
+    x: W * 0.5, y: H * 0.47,
+    r: minSide * 0.42 + Math.random() * minSide * 0.08,
+    alpha: 0.30 + Math.min(0.10, strength * 0.05),
+    duration: 8600, color: pal.accent, color2: pal.accent2,
+    born: now, vx: (Math.random() - 0.5) * 0.14, vy: (Math.random() - 0.5) * 0.10,
+    washedTexts: new Set(), strength: strength * 0.7
+  });
+  trimFxItems();
+}
+function washTextByWave(w, x, y, waveR, strength, washedSet) {
+  if (w.gone || w.dissolving || w.isReplay || washedSet.has(w.id)) return;
+  const d = Math.hypot(w.x - x, w.y - y);
+  const band = Math.max(32, waveR * 0.16 + 24);
+  if (Math.abs(d - waveR) < band) {
+    washedSet.add(w.id);
+    w.washes += 0.45 * (strength || 1);
+    const targetBeats = getCurrentTargetBeats();
+    const p = Math.min(0.95, w.washes / targetBeats);
+    w.el.style.opacity = Math.max(0, 1 - p * 0.95).toFixed(3);
+    w.el.style.filter = `blur(${(p * 6.5).toFixed(1)}px)`;
+    spawnParticles(w.x + (Math.random() - 0.5) * 16, w.y + 5, 2, true, 0.9);
+  }
+}
+function drawFxItem(item, now) {
+  const pal = PALETTES[state.currentPaletteIndex];
+
+  /* 流行：多层宽丝带声波带 + 柔光底幕，覆盖中部约2/3屏 */
+  if (item.type === 'ribbon') {
+    item.life -= item.decay;
+    if (item.life <= 0.02) return false;
+    ribbonPhase += 0.02;
+    const baseAlpha = 0.55 * item.life * (0.85 + state.pulse * 0.35);
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    // 柔光底幕，增强存在感
+    const bandY = item.y;
+    const grad = ctx.createLinearGradient(0, bandY - item.amp * 2.4, 0, bandY + item.amp * 2.4);
+    grad.addColorStop(0, 'rgba(0,0,0,0)');
+    grad.addColorStop(0.5, hexToRgba(item.color, baseAlpha * 0.22));
+    grad.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, bandY - item.amp * 2.4, W, item.amp * 4.8);
+
+    // 3层波浪丝带，同频错相位，形成凝聚的声波带
+    for (let layer = 0; layer < 3; layer++) {
+      ctx.beginPath();
+      const steps = 60;
+      for (let i = 0; i <= steps; i++) {
+        const u = i / steps;
+        const x = u * W;
+        const env = Math.sin(u * Math.PI);
+        const y = bandY + (layer - 1) * (14 + item.amp * 0.22)
+          + Math.sin(u * Math.PI * 4 + ribbonPhase + layer * 0.9) * item.amp * env
+          + Math.sin(u * Math.PI * 2 - ribbonPhase * 0.8 + layer) * (item.amp * 0.32 * env);
+        if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      }
+      const col = layer === 1 ? item.color2 : item.color;
+      ctx.strokeStyle = hexToRgba(col, baseAlpha * (layer === 1 ? 0.9 : 0.65));
+      ctx.lineWidth = layer === 1 ? 3.2 : 1.8;
+      ctx.lineCap = 'round';
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    // 丝带扫过附近文字微微冲刷
+    state.whispers.forEach(w => {
+      if (w.gone || w.dissolving || w.isReplay) return;
+      if (Math.abs(w.y - item.y) < item.amp * 1.9 + 42) {
+        if (!item.washedTexts) item.washedTexts = new Set();
+        washTextByWave(w, W * 0.5, item.y, Math.abs(w.x - W * 0.5) * 0.6, 0.42, item.washedTexts);
+      }
+    });
+    return true;
+  }
+
+  const t = Math.min(1, (now - item.born) / (item.duration || 6000));
+  if (t >= 1) return false;
+
+  /* 舒缓：柔和涟漪 + 多圈凝聚波 + 内部淡光晕 */
+  if (item.type === 'ripple') {
+    const ease = 1 - Math.pow(1 - t, 2.6);
+    const r = item.r + (item.maxR - item.r) * ease;
+    const fade = Math.sin(Math.min(1, t * 1.12) * Math.PI);
+    const alpha = item.alpha * fade * (0.9 + state.pulse * 0.3);
+
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    // 柔和内部光晕，让涟漪有体积不单薄
+    const halo = ctx.createRadialGradient(item.x, item.y, r * 0.15, item.x, item.y, r * 1.08);
+    halo.addColorStop(0, 'rgba(0,0,0,0)');
+    halo.addColorStop(0.72, hexToRgba(item.color, alpha * 0.12));
+    halo.addColorStop(0.92, hexToRgba(item.color2 || item.color, alpha * 0.24));
+    halo.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = halo;
+    ctx.beginPath();
+    ctx.arc(item.x, item.y, r * 1.1, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 3圈凝聚同心涟漪（轻微有机起伏）
+    for (let ring = 0; ring < 3; ring++) {
+      const rr = r * (1 - ring * 0.22);
+      if (rr < 8) continue;
+      ctx.beginPath();
+      const pts = 52;
+      for (let i = 0; i <= pts; i++) {
+        const ang = (i / pts) * Math.PI * 2;
+        const wob = 1 + Math.sin(ang * 3 + item.born * 0.0014 + ring) * 0.035;
+        const x = item.x + Math.cos(ang) * rr * wob;
+        const y = item.y + Math.sin(ang) * rr * wob * 0.86;
+        if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      }
+      ctx.closePath();
+      ctx.strokeStyle = hexToRgba(ring === 0 ? item.color : (item.color2 || pal.accent2), alpha * (ring === 0 ? 1 : 0.58));
+      ctx.lineWidth = ring === 0 ? 2.8 : 1.5;
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    state.whispers.forEach(w => washTextByWave(w, item.x, item.y, r, item.strength, item.washedTexts));
+    return true;
+  }
+
+  /* 摇滚：大范围圆润花苞光环，扩到约2/3屏，多层凝聚 + 中心能量光晕 */
+  if (item.type === 'bloom') {
+    const ease = 1 - Math.pow(1 - t, 2.3);
+    const r = item.r + (item.maxR - item.r) * ease;
+    const fade = Math.sin(Math.min(1, t * 1.1) * Math.PI);
+    const alpha = item.alpha * fade * (0.95 + state.pulse * 0.25);
+
+    ctx.save();
+    ctx.translate(item.x, item.y);
+    ctx.globalCompositeOperation = 'lighter';
+
+    // 中心到外层的柔和能量填充
+    const coreGrad = ctx.createRadialGradient(0, 0, r * 0.05, 0, 0, r * 0.95);
+    coreGrad.addColorStop(0, hexToRgba(item.color2 || pal.accent2, alpha * 0.26));
+    coreGrad.addColorStop(0.55, hexToRgba(item.color, alpha * 0.14));
+    coreGrad.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = coreGrad;
+    ctx.beginPath();
+    ctx.arc(0, 0, r * 0.98, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 3层圆润花瓣能量波（无尖刺）
+    for (let layer = 0; layer < 3; layer++) {
+      const rr = r * (1 - layer * 0.24);
+      if (rr < 14) continue;
+      ctx.beginPath();
+      const petals = 6 + layer;
+      const pts = 56;
+      for (let i = 0; i <= pts; i++) {
+        const ang = (i / pts) * Math.PI * 2 + now * 0.00045 * (layer % 2 ? -1 : 1);
+        const mod = 1 + Math.sin(ang * petals + item.born * 0.001 + layer) * 0.085
+                      + Math.cos(ang * 3 - now * 0.0012) * 0.035;
+        const x = Math.cos(ang) * rr * mod;
+        const y = Math.sin(ang) * rr * mod * 0.88;
+        if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      }
+      ctx.closePath();
+      ctx.strokeStyle = hexToRgba(layer === 0 ? item.color : (item.color2 || pal.accent2), alpha * (layer === 0 ? 1 : 0.68 - layer * 0.14));
+      ctx.lineWidth = layer === 0 ? 3.4 : (layer === 1 ? 2.2 : 1.5);
+      ctx.stroke();
+    }
+
+    // 4道径向柔和能量弧，增强密度与节奏冲击但不扎眼
+    for (let k = 0; k < 4; k++) {
+      const ang = k * (Math.PI / 2) + now * 0.0005;
+      ctx.beginPath();
+      ctx.arc(0, 0, r * 0.86, ang - 0.32, ang + 0.32);
+      ctx.strokeStyle = hexToRgba(item.color2 || pal.accent2, alpha * 0.55);
+      ctx.lineWidth = 2.2;
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    state.whispers.forEach(w => washTextByWave(w, item.x, item.y, r, item.strength, item.washedTexts));
+    return true;
+  }
+
+  /* 空灵：多层星云光雾聚拢 + 柔和轮廓，明显可见且覆盖约2/3屏 */
+  if (item.type === 'mist') {
+    item.x += item.vx || 0;
+    item.y += item.vy || 0;
+    const fade = Math.sin(t * Math.PI);
+    const alpha = item.alpha * fade * (0.92 + state.pulse * 0.25);
+    const curR = item.r * (0.88 + t * 0.24);
+
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    // 3~4个凝聚偏置星云团，形成大块柔和但清晰的星云
+    const lobeCount = 4;
+    for (let i = 0; i < lobeCount; i++) {
+      const ang = (i / lobeCount) * Math.PI * 2 + now * 0.00035;
+      const dist = curR * 0.28;
+      const lx = item.x + Math.cos(ang) * dist;
+      const ly = item.y + Math.sin(ang) * dist * 0.85;
+      const lr = curR * (0.72 + (i % 2) * 0.14);
+      const g = ctx.createRadialGradient(lx, ly, lr * 0.05, lx, ly, lr);
+      g.addColorStop(0, hexToRgba(i % 2 ? (item.color2 || pal.accent2) : item.color, alpha * 0.85));
+      g.addColorStop(0.55, hexToRgba(item.color, alpha * 0.38));
+      g.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(lx, ly, lr, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // 星云柔和外轮廓波，增加凝聚边界
+    ctx.beginPath();
+    const pts = 60;
+    for (let i = 0; i <= pts; i++) {
+      const ang = (i / pts) * Math.PI * 2;
+      const wob = 1 + Math.sin(ang * 3 + now * 0.001) * 0.05 + Math.cos(ang * 5 - now * 0.0014) * 0.03;
+      const x = item.x + Math.cos(ang) * curR * wob * 0.95;
+      const y = item.y + Math.sin(ang) * curR * wob * 0.82;
+      if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    }
+    ctx.closePath();
+    ctx.strokeStyle = hexToRgba(item.color2 || pal.accent2, alpha * 0.55);
+    ctx.lineWidth = 2.0;
+    ctx.stroke();
+
+    // 环绕星尘，让星云有呼吸流动感
+    for (let s = 0; s < 18; s++) {
+      const ang = (s / 18) * Math.PI * 2 + now * 0.0007;
+      const rr = curR * (0.45 + (s % 5) * 0.12);
+      const sx = item.x + Math.cos(ang) * rr;
+      const sy = item.y + Math.sin(ang) * rr * 0.84;
+      ctx.beginPath();
+      ctx.arc(sx, sy, 1.6 + (s % 3) * 0.7, 0, Math.PI * 2);
+      ctx.fillStyle = hexToRgba(item.color, alpha * 0.8);
+      ctx.fill();
+    }
+    ctx.restore();
+
+    state.whispers.forEach(w => washTextByWave(w, item.x, item.y, curR * 0.85, item.strength, item.washedTexts));
+    return true;
+  }
+
+  return false;
+}
+
+/* 低频改变半径，中频推动旋转，高频点亮外层星尘。 */
+function drawMusicOrbit(now,pal) {
+  const live=state.analyser && !document.hidden;
+  if(!live) for(const key of ['level','bass','mid','high']) motion[key]*=.94;
+  if(motion.level<.004) return;
+  const rect=stageEl.getBoundingClientRect();
+  const base=Math.min(115,W*.22,rect.height*.33);
+  motion.phase+=.0014+motion.mid*.005;
+  ctx.save();
+  ctx.translate(rect.left+rect.width/2,rect.top+rect.height/2);
+  for(let i=0;i<112;i++){
+    const a=i*Math.PI/56;
+    const angle=a+motion.phase;
+    const wave=Math.cos(a*5+now*.0016)*(.025+motion.mid*.07)+Math.sin(a*3-now*.001)*.045;
+    const r=base*(1.07+motion.bass*.19+state.pulse*.33+wave+(i%4)*.03);
+    const light=.58+.42*Math.cos(now*.003+i*2.73);
+    ctx.fillStyle=i%4===0?pal.accent2:pal.accent;
+    ctx.globalAlpha=Math.min(.86,motion.level*(.34+light*(.38+motion.high*.4)));
+    ctx.beginPath();
+    ctx.arc(Math.cos(angle)*r,Math.sin(angle)*r,.8+light*(.6+motion.high*1.2),0,Math.PI*2);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+function render() {
+  const now = performance.now();
+  ctx.clearRect(0, 0, W, H);
+
+  // 更平滑的能量衰减，柔和但存在感更稳
+  state.pulse *= 0.94;
+  state.companionPulse *= 0.92;
+  const pal = PALETTES[state.currentPaletteIndex];
+
+  // 背景柔和呼吸光晕（稍微增强一点底色存在感）
+  const bgGrad = ctx.createRadialGradient(W * 0.5, H * 0.46, 24, W * 0.5, H * 0.46, Math.max(W, H) * 0.72);
+  bgGrad.addColorStop(0, hexToRgba(pal.accent, 0.095 + state.pulse * 0.055));
+  bgGrad.addColorStop(0.58, hexToRgba(pal.accent2, 0.042));
+  bgGrad.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = bgGrad;
+  ctx.fillRect(0, 0, W, H);
+
+  // 漂浮微光点（稍微更明显、更灵动）
+  ambientOrbs.forEach(o => {
+    o.x += o.vx*(1+motion.mid); o.y += o.vy*(1+motion.level);
+    if (o.y < -10) { o.y = H + 10; o.x = Math.random() * W; }
+    if (o.x < -10) o.x = W + 10;
+    if (o.x > W + 10) o.x = -10;
+    ctx.beginPath();
+    ctx.arc(o.x, o.y, o.r * (1 + state.pulse * 0.34), 0, Math.PI * 2);
+    ctx.fillStyle = hexToRgba(pal.accent, o.alpha * (0.72 + state.pulse * 0.32 + motion.high * 0.42));
+    ctx.fill();
+  });
+
+  drawMusicOrbit(now,pal);
+  // 按曲风维持同屏 2~3 个凝聚特效，避免空窗时看不到
+  const gap = state.visualStyle === 'rock' ? 1150
+            : state.visualStyle === 'pop' ? 1400
+            : state.visualStyle === 'ambient' ? 1900
+            : 2400;
+  const maxMaintain = state.visualStyle === 'rock' ? 3
+                    : state.visualStyle === 'pop' ? 3
+                    : 2;
+
+  if (now - lastOuterFxAt > gap && fxItems.length < maxMaintain) {
+    lastOuterFxAt = now;
+    const autoStrength = state.visualStyle === 'rock' ? 0.85
+                       : state.visualStyle === 'pop' ? 0.78
+                       : state.visualStyle === 'ambient' ? 0.72
+                       : 0.62;
+    spawnBeatRippleCluster(autoStrength);
+  }
+
+  // 渲染当前激活的视觉项（严格≤3个）
+  for (let i = fxItems.length - 1; i >= 0; i--) {
+    const alive = drawFxItem(fxItems[i], now);
+    if (!alive) fxItems.splice(i, 1);
+  }
+
+  // 轻柔粒子
+  for (let i = particles.length - 1; i >= 0; i--) {
+    const p = particles[i];
+    p.x += p.vx; p.y += p.vy;
+    p.vy += 0.005; p.vx *= 0.988; p.vy *= 0.988;
+    p.life -= p.decay;
+    if (p.life <= 0) { particles.splice(i, 1); continue; }
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, p.r * p.life, 0, Math.PI * 2);
+    ctx.fillStyle = hexToRgba(p.color, p.life * 0.78);
+    ctx.fill();
+  }
+
+  // 陪伴小人柔和缩放/轻微震颤（照片小人由 updatePhotoFrame 控制4向旋转）
+  const scale = 1 + state.companionPulse * 0.065;
+  const floatY = Math.sin(now * 0.0020) * 4.5;
+
+  if (state.photoTilt === undefined) state.photoTilt = 0;
+  if (state.photoTiltTarget === undefined) state.photoTiltTarget = 0;
+  state.photoTilt += (state.photoTiltTarget - state.photoTilt) * 0.12;
+
+  const tremble = state.companionMode === 'photo'
+    ? Math.sin(now * 0.045) * state.companionPulse * 1.6
+    : 0;
+
+  if (state.companionMode === 'preset') {
+    dollPreset.style.transform = `translateY(${floatY}px) scale(${scale})`;
+  } else {
+    photoCompanion.style.transform = `translateY(${floatY}px) rotate(${(state.photoTilt + tremble).toFixed(2)}deg) scale(${scale})`;
+  }
+
+  companionHalo.style.transform = `scale(${1 + state.companionPulse * 0.18})`;
+  companionHalo.style.opacity = 0.48 + state.companionPulse * 0.28;
+
+  requestAnimationFrame(render);
+}
+function openModal(id) { document.getElementById(id).classList.add('show'); }
+function closeModal(id) { document.getElementById(id).classList.remove('show'); }
+window.openModal = openModal;
+window.closeModal = closeModal;
+
+document.getElementById('styleSelect').addEventListener('change', e => {
+  const val = e.target.value;
+  state.manualStyle = val;
+  if (val === 'auto') setVisualStyle('calm', true);
+  else setVisualStyle(val, false);
+});
+
+document.getElementById('btnCompanion').addEventListener('click', () => {
+  renderPresetDolls();
+  openModal('companionModal');
+});
+
+document.getElementById('btnSendWhisper').addEventListener('click', () => sendWhisper());
+whisperInput.addEventListener('keydown', e => {
+  if (e.key === 'Enter') { e.preventDefault(); sendWhisper(); }
+});
+
+document.getElementById('btnSaveMemory').addEventListener('click', openSaveMemoryFlow);
+document.getElementById('btnConfirmSaveMemory').addEventListener('click', confirmSaveMemory);
+
+document.getElementById('btnWall').addEventListener('click', () => {
+  renderMemoryWall();
+  openModal('wallModal');
+});
+
+document.getElementById('btnSpeedToggle').addEventListener('click', e => {
+  DEMO_SPEED_CONFIG.enabled = !DEMO_SPEED_CONFIG.enabled;
+  e.target.textContent = DEMO_SPEED_CONFIG.enabled ? '⏩ 演示加速：开' : '⏩ 演示加速：关';
+  e.target.classList.toggle('active', DEMO_SPEED_CONFIG.enabled);
+});
+
+stageEl.addEventListener('pointerdown', e => {
+  if (e.target.closest('.companion-wrap') || e.target.closest('.whisper-item')) return;
+  spawnParticles(e.clientX, e.clientY, 12, false, 2.0);
+});
+
+/* ---------- 启动 ---------- */
+applyPalette(0);
+setVisualStyle('calm', true);
+dollPreset.innerHTML = PRESET_DOLLS[0].svg;
+renderPresetDolls();
+renderMemoryWall();
+render();
+</script>
+</body>
+</html>
