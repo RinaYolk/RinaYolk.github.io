@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#eff8ed">
+<title>呼吸与绽放 · 呼吸练习</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;color:#21594e;background:#eff7eb;font:16px "PingFang SC","Microsoft YaHei",sans-serif}
+#garden{position:fixed;inset:0;width:100%;height:100%;pointer-events:none}
+main{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:100svh;padding:78px 0 38px}
+header{position:absolute;top:0;left:0;width:100%;display:flex;align-items:center;padding:clamp(18px,3.8vh,40px) 4%;gap:12px}
+h1,#phase,.hint{font-family:"Songti SC",STSong,SimSun,serif;font-weight:400}
+h1{font-size:clamp(19px,2vw,26px);letter-spacing:.14em;margin:0 auto 0 0}
+svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round;stroke-width:1.6}
+.logo{width:42px;height:42px;color:#348570;stroke-width:1.45}
+button{cursor:pointer;border:0;background:none;color:inherit;display:inline-flex;align-items:center;justify-content:center;font:inherit;transition:background .25s,transform .25s,box-shadow .25s;touch-action:manipulation}
+button:focus-visible{outline:3px solid #588c77;outline-offset:4px}
+.round{background:#ffffff8c;border-radius:50%;width:45px;height:45px;box-shadow:0 3px 16px #42735f0d,inset 0 0 0 1px #fff9}
+.round[aria-pressed=true]{background:#387c6c;color:white}
+@media(hover:hover){button:hover{transform:translateY(-2px);background:#fff}}
+.flower{width:min(66svh,94vw,690px);aspect-ratio:1;position:relative;display:grid;place-items:center;margin:-2svh 0 -1svh}
+#bloom{position:absolute;width:100%;height:100%}
+.center{z-index:1;text-align:center;pointer-events:none}
+#phase{font-size:clamp(25px,min(4.4svh,7.6vw),46px);letter-spacing:.22em;padding-left:.22em}
+#sub{font:clamp(11px,1.55svh,16px) Georgia,serif;letter-spacing:.24em;margin-top:9px;color:#447768;padding-left:.24em}
+.hint{font-size:clamp(17px,2.4svh,23px);letter-spacing:.16em;text-align:center;margin:0 0 2.8svh;padding-left:.16em}
+nav,.controls{display:flex;align-items:center;justify-content:center;gap:6px}
+nav{border-radius:30px;background:#ffffff69;padding:4px;border:1px solid #fffa}
+nav button{height:36px;width:82px;font-size:14px;border-radius:22px;color:#487064}
+nav button[aria-pressed=true]{color:#1b6252;background:#fff;box-shadow:0 3px 10px #315c5020;font-weight:600}
+.controls{margin-top:2.8svh;position:relative}
+#start{height:56px;min-width:210px;background:linear-gradient(115deg,#39947e,#216958);border-radius:40px;color:white;box-shadow:0 9px 24px #24644e35;letter-spacing:.16em;gap:12px;font-size:17px}
+#start:hover{box-shadow:0 10px 30px #24644e55}
+#start svg{width:18px;fill:currentColor}
+#reset{position:absolute;left:calc(100% + 12px)}
+#timer{height:46px;line-height:46px;letter-spacing:.14em;font-variant-numeric:tabular-nums}
+[hidden]{display:none!important}
+@media(max-width:600px){header{gap:8px;padding:22px 5%}.logo{width:34px}.round{width:40px;height:40px}.flower{margin-bottom:2vh;width:min(98vw,56svh)}.hint{margin-bottom:4vh}.controls{margin-top:3.5vh}#start{min-width:184px}}
+@media(max-height:680px){main{padding:62px 0 18px}.flower{width:min(56svh,95vw)}header{padding-block:10px}.hint,.controls{margin:10px 0}#start{height:46px}#phase{font-size:min(6vw,5svh)}}
+@media(max-height:480px) and (orientation:landscape){main{padding:56px 0 0 46vw}.flower{position:absolute;left:4vw;width:min(46vw,81svh)}}
+</style>
+<canvas id="garden"></canvas>
+<main>
+<header>
+<svg class="logo" viewBox="0 0 44 44"><path d="M22 36Q4 36 2 17Q18 18 22 36Q26 18 42 17Q40 36 22 36ZM22 36Q8 20 22 5Q36 20 22 36Z" fill="#79b99a33"/><path d="M9 18L9 11L16 16M35 18L35 11L28 16"/></svg>
+<h1>呼吸与绽放</h1>
+<button id="sound" class="round" aria-label="海浪声" title="海浪声" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M3 10v4m4.5-8v12M12 3v18m4.5-14v10M21 10v4"/></svg></button>
+<button id="expand" class="round" aria-label="切换全屏" title="切换全屏"><svg viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/></svg></button>
+</header>
+<div class="flower"><canvas id="bloom"></canvas><div class="center"><div id="phase" aria-live="polite">呼吸</div><div id="sub">BREATHE</div></div></div>
+<p class="hint">跟随花瓣，慢慢呼吸</p>
+<nav aria-label="练习时长"><button aria-pressed="true">1 分钟</button><button aria-pressed="false">3 分钟</button><button aria-pressed="false">5 分钟</button></nav>
+<div id="timer" hidden></div>
+<div class="controls"><button id="start"><svg viewBox="0 0 24 24"><path id="icon" d="M6 4Q6 2 8 3L21 11Q22 12 21 13L8 21Q6 22 6 20Z"/></svg><span>开始练习</span></button>
+<button class="round" id="reset" hidden title="结束练习" aria-label="结束练习"><svg viewBox="0 0 24 24"><path d="M4 5v6h6M4 11a8 8 0 1 1 2 7"/></svg></button></div>
+</main>
+<script>
+const $=s=>document.querySelector(s),tau=Math.PI*2, motion=matchMedia('(prefers-reduced-motion: reduce)');
+function setup(el,size){
+ const d=Math.min(2,devicePixelRatio),w=el.clientWidth,h=el.clientHeight;
+ el.width=w*d;el.height=h*d;
+ const c=el.getContext('2d');c.scale(size?el.width/size:d,size?el.height/size:d);return c
+}
+function circle(c,x,y,r,fill,line,width=1){
+ c.beginPath();c.arc(x,y,r,0,tau);
+ if(fill){c.fillStyle=fill;c.fill()}if(line){c.strokeStyle=line;c.lineWidth=width;c.stroke()}
+}
+function gradient(g,...colors){colors.forEach((v,i)=>g.addColorStop(i/(colors.length-1),v));return g}
+let seed=72;
+function rand(){seed=seed*16807%2147483647;return seed/2147483647}
+let ctx;
+function resize(){
+ seed=72;const c=setup($('#garden')),w=$('#garden').clientWidth,h=$('#garden').clientHeight;
+ c.fillStyle=gradient(c.createLinearGradient(0,0,w*.3,h),'#cde9df','#f6f9e8','#e3f3df','#bbded2');c.fillRect(0,0,w,h);
+ const light=(x,y,r,col)=>circle(c,x,y,r,gradient(c.createRadialGradient(x,y,0,x,y,r),col,'#ffffef00'));
+ light(w*.51,h*.44,Math.max(h,w*.55),'#ffffef');light(w*.84,h*.12,w*.4,'#fffad8');
+ for(let i=0;i<180;i++)light(rand()*w,rand()*h,10+rand()*100,'#fffffc88');
+ function branch(x,y,a,l,alpha,blur){
+ c.save();c.translate(x,y);c.rotate(a);c.scale(l/400,l/400);c.globalAlpha=alpha;c.filter='blur('+blur+'px)';
+ c.strokeStyle='#588757';c.lineWidth=2;c.beginPath();c.moveTo(0,0);c.quadraticCurveTo(190,-36,400,35);c.stroke();
+ for(let i=0;i<11;i++){
+ let t=.1+i*.086; c.save();c.translate(380*t+20*t*t,-72*t+107*t*t);c.rotate(i===10?.32:(i%2?1:-1)*(.55+rand()*.72)+t*.32);
+ let s=(1.4-t*.72)*(.8+rand()*.4);c.scale(s,s);
+ let p=new Path2D('M0 0 Q38 -55 118 -15 Q55 34 0 0');
+ c.fillStyle=gradient(c.createLinearGradient(0,0,113,-10),i%3?'#267c65':'#6fa059','#81bc80','#cedf88');c.fill(p);
+ c.strokeStyle='#f7ffe799';c.lineWidth=1;c.beginPath();c.moveTo(0,0);c.quadraticCurveTo(41,-16,118,-15);c.stroke();c.restore()
+ }c.restore()
+ }
+ let l=Math.min(w*.35,h*.63);
+ branch(-25,h*.34,-.94,l*.86,.28,4);branch(w+24,h*.39,4.04,l*1.04,.32,3);
+ branch(w*.75,-62,.49,l,.28,6);branch(-32,h*.63,.92,l*1.24,.36,5);
+ branch(-24,h*.91,-.42,l*.87,.54,1);branch(w+35,h*.88,3.95,l,.45,2);
+ branch(w*.88,h+36,3.42,l*.95,.31,5);branch(w*.05,h+32,-.16,l*.87,.33,3);
+ for(let i=0;i<185;i++){let x=rand()*w,y=rand()*h,r=rand()**4*26+1;circle(c,x,y,r,'#fffef74a');if(i%3===0)light(x,y,r*3,'#fffef9cc')}
+ ctx=setup($('#bloom'),600);ctx.translate(300,300)
+}
+resize();window.addEventListener('resize',resize);
+const stars=Array.from({length:76},()=>[rand()*tau,135+rand()*158,rand()*2+.7]);
+function draw(v,t,progress){
+ const c=ctx;c.clearRect(-300,-300,600,600);
+ circle(c,0,0,294,gradient(c.createRadialGradient(0,0,40,0,0,294),'#fffef3','#b8e7cb73','#fffffd00'));
+ for(let r of [250,264])circle(c,0,0,r,null,'#a39b5657',.95);
+ if(progress){c.beginPath();c.arc(0,0,264,-tau/4,progress*tau-tau/4);c.strokeStyle='#499580';c.lineWidth=3;c.stroke()}
+ for(let i=0;i<12;i++){let a=i*tau/12;circle(c,264*Math.cos(a),264*Math.sin(a),i%3?2.3:4.6,'#c8ad63','#fffceb')}
+ for(let [a,r,s] of stars){let b=a+t*.016;circle(c,Math.sin(b)*r,Math.cos(b)*r,s*(1+.47*Math.sin(t+a*9)),'#fffff6')}
+ for(let k=0;k<4;k++){
+ c.save();c.rotate(k*.3927+Math.sin(t*.16)*.055*(k%2?-1:1));
+ let l=(173+v*70)*(1-k*.137),b=l*(.36+k*.015);
+ const p=new Path2D();p.moveTo(0,-l);p.bezierCurveTo(b*.46,-l*.96,b*1.46,-l*.46,0,-18);p.bezierCurveTo(-b*1.46,-l*.46,-b*.46,-l*.96,0,-l);
+ for(let i=0;i<8;i++){
+ c.rotate(tau/8);
+ c.fillStyle=gradient(c.createLinearGradient(-b,-l,b,-32),['#ebef8999','#97e2beae','#80d7ca99','#fffeeaae'][k],['#72c69699','#14998199','#148d89ad','#8be1c8cc'][k],'#ecffe8a1');
+ c.fill(p);c.strokeStyle='#ffffebdc';c.lineWidth=1.35;c.stroke(p);
+ for(let j=1;j<=9;j++){
+ c.save();c.scale(1-j*.091,1-j*.014);c.strokeStyle=j===2?'#fffee98a':'#fffff52b';c.lineWidth=.85;c.stroke(p);c.restore()
+ }
+ circle(c,0,-l+12,2.4,'#fff9c2')
+ }c.restore()
+ }
+ circle(c,0,0,127,gradient(c.createRadialGradient(0,0,48,0,0,127),'#fffef1','#faffebdc','#ffffef00'));
+ circle(c,0,0,84,'#fffff664','#ffffffbf');
+}
+let duration=60,base=0,stamp=0,state='idle',value=.84,clock=0,last=0;
+const start=$('#start'),icon=$('#icon'),play=icon.getAttribute('d'),timer=$('#timer'),reset=$('#reset');
+function show(el,s){if(el.textContent!==s)el.textContent=s}
+function change(next){
+ state=next;stamp=performance.now();
+ let active=state==='run'||state==='pause';
+ reset.hidden=timer.hidden=!active;$('nav').hidden=active;
+ icon.setAttribute('d',state==='run'?'M6 4h4v16H6ZM15 4h4v16h-4Z':play);
+ show($('#start span'),{idle:'开始练习',run:'暂停练习',pause:'继续练习',done:'再来一次'}[state]);
+ if(!active)base=0
+}
+function toggle(){
+ if(state==='run'){base+=(performance.now()-stamp)/1000;change('pause')}else {if(state!=='pause')base=-2;change('run')}
+}
+start.onclick=toggle;reset.onclick=()=>change('idle');
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&state==='run')toggle()});
+for(let b of document.querySelectorAll('nav button'))b.onclick=()=>{
+ $('nav [aria-pressed=true]').setAttribute('aria-pressed',false);b.setAttribute('aria-pressed',true);duration=parseInt(b.textContent)*60;change('idle')
+};
+function frame(now){
+ requestAnimationFrame(frame);if(now-last<30)return;
+ let dt=Math.min(.1,(now-last)/1000);last=now;
+ let elapsed=base+(state==='run'?(now-stamp)/1000:0);
+ if(elapsed>=duration)change('done');
+ if(state!=='pause'&&!motion.matches)clock+=dt;
+ let title='呼吸',sub='BREATHE',hint='跟随花瓣，慢慢呼吸',target=.85+.095*Math.sin(clock*.84);
+ if(state==='run'||state==='pause'){
+ let x=elapsed%10,inhale=x<4,remaining=Math.ceil(duration-Math.max(0,elapsed));
+ show(timer,String(Math.floor(remaining/60)).padStart(2,'0')+' : '+String(remaining%60).padStart(2,'0'));
+ title=inhale?'吸气':'呼气';sub=Math.ceil((inhale?4:10)-x)+' 秒';hint=inhale?'花瓣展开，轻轻吸气':'花瓣收拢，缓缓呼气';
+ target=(1-Math.cos(Math.PI*(inhale?x/4:(10-x)/6)))/2;
+ if(elapsed<0){title='准备';sub=Math.ceil(-elapsed)+' 秒';hint='放松双肩，自然呼吸';target=.45*(1+Math.cos(Math.PI*(elapsed+2)/2))}
+ if(state==='pause'){title='暂停';sub='PAUSED';hint='按自己的节奏呼吸'}
+ }else if(state==='done'){title='完成';sub='FINISH';hint='练习结束，回到自然呼吸'}
+ if(state!=='pause')value+=(target-value)*(1-Math.exp(-dt*8));
+ show($('#phase'),title);show($('#sub'),sub);show($('.hint'),hint);
+ draw(motion.matches ? .85 : value,clock,timer.hidden?0:Math.max(0,elapsed)/duration)
+}
+requestAnimationFrame(frame);
+const full=$('#expand');
+full.hidden=!document.fullscreenEnabled;
+full.onclick=()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen();
+const sound=$('#sound');let audio,gain;
+sound.onclick=async()=>{
+ if(!audio){
+ audio=new AudioContext();gain=audio.createGain();gain.gain.value=0;gain.connect(audio.destination);
+ const noise=audio.createBuffer(2,audio.sampleRate*6,audio.sampleRate);
+ for(let i=0;i<2;i++){let a=noise.getChannelData(i);for(let j=0;j<a.length;j++)a[j]=Math.random()*2-1}
+ let src=audio.createBufferSource(),filter=audio.createBiquadFilter(),wave=audio.createOscillator(),depth=audio.createGain();
+ src.buffer=noise;src.loop=true;filter.frequency.value=650;wave.frequency.value=.1;depth.gain.value=320;wave.connect(depth).connect(filter.frequency);wave.start();src.connect(filter).connect(gain);src.start()
+ }
+ await audio.resume();let on=sound.getAttribute('aria-pressed')==='false';sound.setAttribute('aria-pressed',on);gain.gain.setTargetAtTime(on ? .24 : 0,audio.currentTime,.22)
+}
+</script></html>
