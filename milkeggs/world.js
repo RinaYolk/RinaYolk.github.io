@@ -17,7 +17,7 @@ export async function garden({state,kinds,listen,seasonUI,note,$}){
   const light=new T.DirectionalLight(color,power);light.position.set(x,y,z);scene.add(light);return light;
  }
  lamp(-4,7,4,0xfff4de,2.14);lamp(3,4,-4,0xffefbb,2.23);lamp(4,2,3,0xc0e6ff,.43);
- const data=await new GLTFLoader().loadAsync('assets/atelier.glb');
+ const data=await new GLTFLoader().loadAsync('assets/atelier.glb?v=green2');
  const find=n=>data.scene.getObjectByName(n);
  const record=find('Platter'),arm=find('Wheat'),model=find('Egg');
  for(const o of [record,arm])o.traverse(m=>{
@@ -96,16 +96,17 @@ export async function garden({state,kinds,listen,seasonUI,note,$}){
   const [,w,h,color]=kinds[type],o=model.clone(true),r=w*.94;
   const pt=initial?vec(-1.17,0,2.32):freeSpot(r);
   const body=o.getObjectByName('Body');body.material=body.material.clone();body.material.color.set(color);
-  body.material.roughness=.295;
-  const eyes=o.children.filter(p=>/^Eye/.test(p.name)).map(p=>[p,p.scale.y]);
+  body.material.roughness=.48;
+  const eyes=o.children.filter(p=>/^Eye/.test(p.name));
+  const smile=o.getObjectByName('Smile');
   const sparks=o.children.filter(p=>p.name.startsWith('Spark'));
   const flower=blossom();flower.visible=false;o.add(flower);
   const snow=bead(o,0xffffff,0,2.026,0,.48,.118,.41);snow.visible=false;
   const bug=new T.Sprite(new T.SpriteMaterial({map:texture,color:0xffff69,transparent:true,depthWrite:false,blending:T.AdditiveBlending}));bug.visible=false;bug.scale.setScalar(.26);
   scene.add(o,bug);
-  const e={o,body,eyes,sparks,flower,snow,bug,type,w,h,r,x:pt.x,z:pt.z,y:initial?0:2.4,vy:0,vx:0,vz:0,
+  const e={o,body,eyes,sparks,smile,lid:0,gaze:0,laugh:0,flower,snow,bug,type,w,h,r,x:pt.x,z:pt.z,y:initial?0:2.4,vy:0,vx:0,vz:0,
    seed:random()*10,action:'idle',until:0,next:t+1+random()*3,look:0,lean:0,press:0,bounce:0,
-   blink:t+random()*3,base:null,ride:0,bump:0,hat:0,secret:t+(initial?4:3+random()*6),last:-9};
+   blink:t+2+random()*3,base:null,ride:0,bump:0,hat:0,secret:t+(initial?4:3+random()*6),last:-9};
   eggList.push(e);$('count').textContent=eggList.length+'/6';
   if(eggList.length===6)note('草地已经坐满啦');
  }
@@ -242,8 +243,19 @@ export async function garden({state,kinds,listen,seasonUI,note,$}){
   const relax=k==='rest'||held&&!drag&&pointer.held;
   if(t>e.blink+.18)e.blink=t+2+random()*4;
   const eyeClosed=relax||t>e.blink||sneeze&&age>1.85&&age<2.24;
-  e.eyes.forEach(([obj,h])=>{obj.scale.y=lerp(obj.scale.y,h*(eyeClosed?.12:1),min(1,dt*33))});
-  e.sparks.forEach(o=>o.visible=!eyeClosed);
+  // Independent shape keys on each clone. Eyes look down on ascent and up on descent.
+  const jumping=!drag&&!e.base&&e.y>.035;
+  e.lid=lerp(e.lid,eyeClosed?1:0,1-exp(-dt*36));
+  e.gaze=lerp(e.gaze,jumping?clamp(-e.vy*.6,-1,1):k==='firefly'?.51:0,1-exp(-dt*14));
+  e.laugh=lerp(e.laugh,jumping&&(k==='hop'||t-e.last<1||e.type===5)?1:0,1-exp(-dt*17));
+  for(const eye of e.eyes){
+   const mix=eye.morphTargetInfluences,ids=eye.morphTargetDictionary;
+   mix[ids.Blink]=e.lid;
+   mix[ids.LookDown]=max(0,-e.gaze)*(1-e.lid);
+   mix[ids.LookUp]=max(0,e.gaze)*(1-e.lid);
+  }
+  e.smile.morphTargetInfluences[e.smile.morphTargetDictionary.Laugh]=e.laugh;
+  e.sparks.forEach(o=>o.visible=e.lid<.25);
   const soft=state.soft?.45:1;
   const wiggle=sin(4*p)*.03+sin(1.82*p)*.035;
   const friend=e.friend&&eggList.includes(e.friend)?e.friend:null;
@@ -254,19 +266,24 @@ export async function garden({state,kinds,listen,seasonUI,note,$}){
   e.bounce*=exp(-dt*9);
   let squeeze=e.bounce+e.press+.023*sin(p*2.6)+state.pulse*.082*soft;
   if(sneeze&&age>1.48&&age<2.15)squeeze+=sin((age-1.48)*7)*.155;
-  if(k==='hop'&&age<.35)squeeze-=.09*sin(age/.35*PI);
+  if(jumping)squeeze-=.14*min(1,e.y*3.8)*soft;
   const phase=clamp(age/(e.until-e.since||1),0,1);
   let roll=k==='roll'?TAU*phase*phase*(3-2*phase):0;
   const spring=e.h*(1-squeeze);
   e.o.scale.set(e.w*(1+squeeze*.43),spring,e.w*(1+squeeze*.43));
   e.o.rotation.order='YXZ';
-  e.o.rotation.set(-.24+wiggle*.52,e.look,(wiggle+e.lean)*soft+roll);
-  const rolling=k==='roll'?1:0;
+  const pitch=tilt-.067+wiggle*.36;
+  e.o.rotation.set(-pitch,e.look,(wiggle+e.lean)*soft+roll);
   const rel=atan2(e.z,e.x)-needle,side=abs(sin(rel))*hypot(e.x,e.z);
   const pass=cos(rel)>0&&spin>.01?1-clamp((side-e.r*.76)/.31,0,1):0;
   const lift=e.base?(e.base.lift||0):max(0,pass*.82-e.y);
   e.lift=lift;
-  e.o.position.set(e.x+sin(roll)*spring*rolling,.008+e.y+lift+spring*(1-cos(roll))*rolling,e.z+.185*spring);
+  // Pivot close to the body's centre to keep both its feet and its shadow in place.
+  const centre=cos(roll)*spring;
+  // A slight setback keeps the lower egg's eyes clear from the elevated camera.
+  let setback=0;
+  for(let q=e;q.base;q=q.base)setback+=(q.h+q.base.h)*.84*sin(tilt/2);
+  e.o.position.set(e.x+sin(roll)*spring,e.y+lift+spring*.922-centre*cos(pitch),e.z+centre*sin(pitch)-setback);
   const s=clamp((age-2.01)*2.3,0,2.8);
   e.flower.visible=sneeze&&age<2.98;
   if(sneeze){

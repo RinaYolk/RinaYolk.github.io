@@ -1,4 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 50 54">
-<path fill="#c2dc8d" d="M24 14Q13 14 12 4Q23 3 24 14M25 14Q26 2 39 2Q37 14 25 14"/>
-<path fill="#ffe5a6" d="M25 13c-11 0-20 15-20 25 0 16 40 16 40 0 0-10-9-25-20-25"/>
-<g stroke="#392c1b" stroke-linecap="round" fill="none"><path stroke-width="3" d="M17 31v2m16-2v2"/><path stroke-width="2" d="M22 35q3 4 6 0"/></g><path stroke="#ef9e72" stroke-width="3" stroke-linecap="round" d="M12 36h3m20 0h3"/></svg>
+<defs><radialGradient id="milk" cx=".38" cy=".25" r=".8"><stop stop-color="#ffe493"/><stop offset="1" stop-color="#e4a331"/></radialGradient></defs>
+<path fill="url(#milk)" d="M25 2C11 2 3 21 3 32S9 52 25 52 47 43 47 32 39 2 25 2"/>
+<g fill="#638435" stroke="#4e6226" stroke-width=".6"><circle cx="18" cy="12.5" r="3"/><circle cx="32" cy="12.5" r="3"/></g>
+<circle cx="18" cy="12.5" r="1.64"/><circle cx="32" cy="12.5" r="1.64"/>
+<path d="M20.5 17q4.5 2 9 0" stroke="#8d4f1d" stroke-width=".94" stroke-linecap="round" fill="none"/></svg>

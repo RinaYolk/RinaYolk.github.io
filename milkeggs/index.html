@@ -5,14 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>奶蛋音乐盒 · 四季</title>
 <meta name="theme-color" content="#101719">
-<link rel="icon" href="egg.svg">
-<link rel="stylesheet" href="style.css">
+<link rel="icon" href="egg.svg?v=green2">
+<link rel="stylesheet" href="style.css?v=green2">
 <script type="importmap">{"imports":{"three":"./vendor/build/three.module.min.js"}}</script>
 </head>
 <body>
 <main id="stage"><canvas id="garden" aria-label="四季转盘，点击奶蛋让它蹦跳，长按抚摸，拖动放置"></canvas></main>
 <header>
- <div class="brand"><img src="egg.svg" alt=""><div>奶蛋音乐盒<small>MILK EGGS</small></div></div>
+ <div class="brand"><img src="assets/portrait.png" alt=""><div>奶蛋音乐盒<small>MILK EGGS</small></div></div>
  <nav>
   <button class="capsule" id="season" aria-label="选择季节" data-open="seasons"><i data-i="flower"></i><span id="seasonName">春日</span><i data-i="down"></i></button>
   <button class="round" aria-label="声音与设置" data-open="prefs"><i data-i="settings"></i></button>
@@ -50,5 +50,5 @@
 <div id="toast" role="status"></div><div id="loading">正在唤醒奶蛋…</div>
 <input id="files" type="file" accept="audio/*,.m4a,.wav,.mp3,.ogg,.flac" multiple hidden>
 <audio id="audio" preload="metadata" src="assets/meadow.mp3" playsinline></audio>
-<script type="module" src="main.js"></script>
+<script type="module" src="main.js?v=green2"></script>
 </body></html>

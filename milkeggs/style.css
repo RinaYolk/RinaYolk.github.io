@@ -67,7 +67,7 @@ input[type=checkbox]{accent-color:var(--gold);width:18px;height:18px}
 #choices{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 #choices button{flex-direction:column;gap:3px;font-size:12px;min-height:90px;background:#ffffff09;border:1px solid #ffffff0d;border-radius:15px}
 #choices button:hover{border-color:#ffe29b88}
-#choices b{display:block;width:51px;height:49px;background:url(egg.svg) center /contain no-repeat;filter:var(--color);transform:scale(var(--x),var(--y));transform-origin:bottom}
+#choices b{display:block;width:51px;height:49px;background:url(assets/portrait.png) center /contain no-repeat;filter:var(--color);transform:scale(var(--x),var(--y));transform-origin:bottom}
 #toast,#loading,#bin{position:fixed;bottom:calc(16vh + 34px);left:50%;transform:translateX(-50%);font-size:13px;color:var(--milk);background:#182022ed;border:1px solid var(--line);padding:12px 22px;border-radius:32px;pointer-events:none;white-space:nowrap}
 #toast{opacity:0;transition:opacity .23s}
 #loading{bottom:46%;background:none;border:0}

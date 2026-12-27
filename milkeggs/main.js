@@ -1,4 +1,4 @@
-import {garden} from './world.js';
+import {garden} from './world.js?v=green2';
 const $=id=>document.getElementById(id);
 const paths={
  play:'M6.5 4Q6.5 2.6 8 3.4L21 11Q22.5 12 21 13L8 20.6Q6.5 21.4 6.5 20Z',
@@ -182,9 +182,9 @@ for(const i of [4,0,1,2,3]){
  $('seasonList').append(b);
 }
 const kinds=[
- ['原味',.73,.76,'#ffcc66','none'],['小小',.42,.45,'#ffe490','brightness(1.1)'],
- ['高高',.61,.95,'#ffbe64','saturate(2)'],['胖胖',.9,.695,'#fff0bd','saturate(.3)'],
- ['害羞',.57,.63,'#ffbea0','hue-rotate(-32deg)'],['活力',.66,.65,'#ff9946','saturate(2.6) hue-rotate(-8deg)']
+ ['原味',.78,.78,'#f6c74e','none'],['小小',.46,.46,'#fad26a','brightness(1.04)'],
+ ['高高',.66,.91,'#f4c24c','saturate(1.08)'],['胖胖',.9,.735,'#fbd270','saturate(.87)'],
+ ['害羞',.59,.63,'#f7cf64','saturate(.94)'],['活力',.7,.68,'#f4bc46','saturate(1.16)']
 ];
 try{
  const world=await garden({state,kinds,listen,seasonUI,note,$});
