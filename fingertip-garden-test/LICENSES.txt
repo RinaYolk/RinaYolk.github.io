@@ -1,0 +1,46 @@
+指尖星园 · Fingertip Garden
+第三方材料与来源 / Notices
+
+1. 本机识别
+Google MediaPipe Tasks Vision（vision_bundle.mjs、wasm 目录及其加载器）和三个模型按 Apache License 2.0 使用。全文见 Apache-LICENSE.txt。保留上游文件，未训练或修改模型。浏览器运行库和 hand_landmarker.task 取自 CTB 项目的 Meadow/dist 离线包，运行库原始 npm 小版本未留档。
+https://github.com/google-ai-edge/mediapipe
+https://github.com/google-ai-edge/mediapipe-samples/issues/407
+https://ai.google.dev/edge/mediapipe/solutions/vision/hand_landmarker
+https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task
+https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task
+
+2. 字体
+title.ttf 为 CTB 原项目已裁切的四字标题字体。Copyright 2012 Google Inc. All Rights Reserved. SIL Open Font License 1.1，全文见 OFL.txt。其余正文与英文调用系统字体。
+
+3. 单音乐器录音及改动
+p*.mp3 为 Salamander Grand Piano v3 by Alexander Holm，Creative Commons Attribution 3.0 Unported。取自本地 CTB/LiuGuang 已制备的钢琴库，选用 v5 和 v8 两层，裁切单音、淡入淡出、电平平衡、转码并拆分为 MP3。原作者未为本项目背书。
+https://sfzinstruments.github.io/pianos/salamander/
+https://creativecommons.org/licenses/by/3.0/
+
+g*.mp3 为 FreePats Spanish Classical Guitar，2008 年录制，2019-06-18 版，作者 Roberto（FreePats），CC0 1.0。选用 C3、F3、A3、C4、F4、A4、C5 单音。
+https://freepats.zenvoid.org/Guitar/acoustic-guitar.html
+
+h、f、c、b、m、d 前缀来自 Versilian Studios Chamber Orchestra 2 Community Edition (VSCO 2 CE)，CC0 1.0。
+https://github.com/sgossner/VSCO-2-CE
+h  Strings/Harp/KSHarp，竖琴
+f  Woodwinds/Flute/expvib/LDFlute，长笛
+c  Strings/Cello Section/susvib，大提琴组
+b  Percussion/Glock/glock_medium，钟琴模拟八音盒
+m  Percussion/Marimba/Marimba_hit_Outrigger，马林巴与钟琴组合模拟水滴
+d  Percussion/Conga-HitN_v1_rr1_Sum，康加鼓
+上述 CC0 音频取单音并做裁切、单声道混合、响度调整、淡出及 MP3 转码。
+https://creativecommons.org/publicdomain/zero/1.0/
+所有乐器在运行时进行必要的移调、包络、滤波、声像和混响处理。风声为本地实时生成的滤波噪声。
+
+4. 旋律
+只使用公版历史乐谱的主旋律。音高转调、简化为按触碰依次演奏的音符，不使用现代录音或现代伴奏。和声、乐器分配与回应规则由本项目编写。
+法国传统童谣集 Vieilles Chansons pour les petits enfants，Charles-Marie Widor 编配，M. B. de Monvel 绘图，巴黎 E. Plon, Nourrit et Cie，1883。法国国家图书馆 VM COIRAULT-1793，Gallica bpt6k9242773。查阅该版扫描件，未再发行书页、插图或歌词。
+https://gallica.bnf.fr/ark:/12148/bpt6k9242773
+月光小径 Au clair de la lune，第 6 页，扫描第 10 张。
+春日花田 Frère Jacques（两只老虎传统曲调），第 18–19 页，扫描第 22–23 张，取轮唱第一声部。
+星夜花园 Ah ! vous dirai-je, maman（小星星传统曲调），第 39 页，扫描第 43 张。
+晨光草地 贝多芬第九交响曲 Op.125，第四乐章欢乐主题，采用 Breitkopf und Härtel，Leipzig，约 1864，Plate B.9 的公版主题，移至 C 大调。
+https://imslp.org/wiki/Symphony_No.9%2C_Op.125_(Beethoven%2C_Ludwig_van)
+
+5. 原创资源与本地代码
+pool.webp、phone.webp 是本项目通过 OpenAI 图像生成工具制作的两种画幅背景。seed.svg、线性图标、植物、粒子与交互由本项目代码绘制。启动服务改编自同一 CTB 工作区的 Seasons。本项目没有接入云端识别、分析统计或外部在线音乐服务。

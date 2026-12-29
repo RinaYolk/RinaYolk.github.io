@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#102a24"><title>指尖星园 · Fingertip Garden</title>
+<link rel="icon" href="seed.svg"><link rel="stylesheet" href="garden.css">
+<link rel="preload" href="title.ttf" as="font" type="font/ttf" crossorigin>
+</head><body>
+<picture><source media="(max-aspect-ratio: 4/5)" srcset="phone.webp"><img id="pool" src="pool.webp" alt=""></picture>
+<video id="mirror" playsinline autoplay muted></video>
+<canvas id="art" aria-label="花园画布，按住拖动即可创作"></canvas>
+<main id="home">
+<div class="upper"><button data-a="sound" title="声音设置"></button><button data-a="full" title="全屏"></button></div>
+<div class="intro">
+<div id="emblem"><img alt="" src="seed.svg"></div>
+<h1>指尖星园</h1>
+<div class="english"><i></i>Fingertip Garden<i></i></div>
+<p>让每一种情绪，都有生长的空间。</p>
+<button class="primary" data-a="enter">进入花园</button>
+<div class="sub"><button data-a="mouse">先用鼠标体验</button><b></b><button data-a="library">我的花园</button></div>
+</div></main>
+<section id="play" hidden>
+<header><button title="离开" data-a="exit"></button><button data-a="songs" id="song">自由花园</button>
+<span></span><button data-a="night" title="切换昼夜"></button><button data-a="sound" title="声音设置"></button><button data-a="camera" title="摄像头模式"></button><button data-a="guide">魔法图鉴</button></header>
+<div class="side"><button data-a="undo" title="撤销"></button><button data-a="replay" title="回放"></button><button data-a="save" title="保存种子"></button><button data-a="more" title="更多操作"></button></div>
+<div id="tools"></div>
+<button class="collect" data-a="harvest">收获花朵</button>
+<button data-a="hide" title="隐藏或显示界面"></button>
+<button id="stopCam" data-a="stop" hidden>关闭摄像头</button>
+<div id="player" hidden><button data-a="pause">暂停</button><progress value="0" max="1"></progress><button data-a="end">退出回放</button></div>
+</section>
+<div role="status" id="tip"></div>
+<dialog aria-labelledby="heading"><div id="sheet"></div></dialog>
+<script type="module" src="app.mjs"></script></body></html>
