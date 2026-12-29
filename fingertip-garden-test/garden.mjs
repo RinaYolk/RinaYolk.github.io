@@ -10,7 +10,7 @@ export class Garden{
  reset(mode=0,record=null){
  this.stopInputs();audio.silence()
  this.mode=mode;this.time=0;this.last=0;this.idle=false
- this.events=[];this.queue=record?structuredClone(record.events):[]
+ this.events=[];this.drops=new WeakMap();this.queue=record?structuredClone(record.events):[]
  this.length=record?.length||0;this.seq=0;this.paused=false;this.replaying=false;this.strokes=new Map()
  this.phrase=[];this.history=[];this.chord=0;this.chordAt=-5000;this.lastWord=-12000;this.hint=0;this.wet=1
  this.night=mode===1||mode===3;this.ui('mode',mode)
@@ -32,14 +32,14 @@ export class Garden{
  if(!delay)this.ui('text',e)
  }
  plant(p,kind=0,size=27,extra={},delay=0,g=this.group){
- const seed=Math.random(),k=kind
+ const seed=Math.random()
  let close=0
  for(let a of this.events)if(a.type==='plant'&&distance(p,a)<(a.size+size)*1.24)close++
  if(!extra.special&&extra.bud==null){
  size*=Math.max(.35,1/(1+close*.48))*(.85+seed*.35)
- if(close>2&&kind<5)kind=3
+ if(close>2&&kind<3){size=Math.min(size,11);extra.trail=true}
  }
- const col=kind<3?(this.night?['#dbebff','#d0c4ef','#e4d5ff'][kind]:['#fff6e2','#f6c9c0','#e99592'][kind]):undefined
+ const col=kind<3?(this.night?['#8edfff','#b5aaff','#dfb9ff'][kind]:['#a4e9ed','#bbc1ff','#dbb9f0'][kind]):undefined
  return this.add('plant',{x:p.x,y:p.y,kind,seed,size,col,...extra},this.time+delay,g)
  }
  activeBuds(){
@@ -59,7 +59,7 @@ export class Garden{
  }
  const b=free.find(a=>dist(a)<radius)
  if(!b)return false
- this.plant(b,[0,0,1,4,2][this.mode],innerWidth<600?17:21,{bud:b.i,small:true},0,s.g)
+ this.plant(b,[0,0,1,0,2][this.mode],innerWidth<600?13:17,{bud:b.i,small:true},0,s.g)
  this.tone(s,b,b.n,.65,true)
  if(free.length===1)this.ui('tip','花都开了，接下来可以自由创作。')
  return true
@@ -100,12 +100,12 @@ export class Garden{
  if(this.touchBud(p,s)){s.preset=true;this.ui('clearTip');return}
  if(!this.hint&&prefs.words){this.hint=1;this.ui('tip','慢慢向上移动，看看它会长成什么样。')}
  let count=this.events.filter(e=>e.type==='plant').length
- s.kind=brush===0?[0,1,2,4,3,8,9][count%7]:brush===1?[5,7,6][count%3]:0
+ s.kind=brush===0?[0,1,0,2,1][count%5]:brush===1?[5,7,6][count%3]:0
  if(brush<2)this.plant(p,s.kind,brush?23:31)
  else this.add(brush===2?'fly':'star',{...p,seed:Math.random(),size:26})
  if(!count&&!brush)this.message('first',p.x,p.y-.1,2300)
  if(count===11)this.message('many',p.x,p.y,1800)
- if(count%8===5)this.add('bee',{...p,seed:Math.random()})
+ if(count%18===14)this.add('bee',{...p,seed:Math.random()})
  this.tone(s,p,scale[clamp(Math.round((1-p.y)*9)+3+s.shift,0,14)],.68)
  }
  move(key,p){
@@ -131,11 +131,17 @@ export class Garden{
  s.circle=true;this.add('circle',{...p},this.time,s.g)
  for(let j=0;j<8;j++){
  let u=s.path.points[Math.floor(j*s.path.points.length/8)]
- this.plant(u,j%2,15,{small:true},j*95,s.g)
+ if(!this.events.some(e=>e.type==='plant'&&distance(e,u)<46))this.plant(u,j%2,15,{small:true,trail:true},j*95,s.g)
  if(j%2)this.note('h',scale[5+j],.34,1350,u.x,j*165,s.g)
  }
  }
- if(s.brush<2)this.plant(p,s.brush===0?(s.step%3===0?1:0):s.step%2?6:5,dy>8?16:21,{small:true},0,s.g)
+ if(s.brush<2){
+ const space=s.brush===0?106:74
+ if(!circle&&s.total-(s.lastFlower||0)>space&&!this.events.some(e=>e.type==='plant'&&distance(e,p)<space*.66)){
+ this.plant(p,s.brush===0?(s.step%3===0?1:0):s.step%2?6:5,dy>8?14:20,{small:true,trail:true},0,s.g)
+ s.lastFlower=s.total
+ }
+ }
  else if(s.brush===3||s.step%3===0)this.add(s.brush===3?'star':'fly',{...p,size:14,seed:Math.random()},this.time,s.g)
  this.tone(s,p,n,.43+.4*v)
  }
@@ -186,11 +192,35 @@ export class Garden{
  if(closedEyes)this.add('dusk',{on:this.night},Math.max(0,this.time-3000))
  }
  if(k==='rain'){
- let a=this.events.filter(e=>e.type==='plant'&&e.t<=this.time).sort((a,b)=>Math.abs(a.x-x)-Math.abs(b.x-x))[0]
- x=a?.x??x;y=clamp((a?.y??.57)+.06,.31,.83)
- this.plant({x:x+(x>.5?-.05:.05),y:y-.03},seed>.5?4:1,19,{},930)
- this.note('m',seed>.5?76:72,.6,1800,x,930)
- this.note('b',79,.23,1700,x,1090)
+ // Keep the live eyelid positions out of the persisted timeline.
+ const origins=p.lids||[{x:x-.058,y:.315},{x:x+.058,y:.315}]
+ const plants=this.events.filter(e=>e.type==='plant'&&e.t<=this.time&&!e.special)
+ const recent=this.events.findLast(e=>e.type==='rain'&&e.water)
+ const water=!recent||this.time-recent.t>=1950
+ const targets=origins.map((o,j)=>{
+ const u=clamp(Math.round(o.x*60)/60,.025,.975)
+ const near=plants.filter(e=>e.y>o.y+.12&&e.y<.91&&Math.abs(e.x-u)<.064)
+ .sort((a,b)=>Math.abs(a.x-u)-Math.abs(b.x-u))[0]
+ const landing=near?.y??clamp(.744+.052*Math.sin(seed*9+j*2),o.y+.11,.93)
+ const tx=near?u+(near.x-u)*.55:u
+ if(water&&!near&&!plants.some(e=>distance(e,{x:tx,y:landing})<80))
+ this.plant({x:tx,y:landing},j,18+5*seed,{small:true},1050+j*75)
+ return {x:tx,y:landing}
+ })
+ x=(targets[0].x+targets[1].x)/2;y=(targets[0].y+targets[1].y)/2
+ const e=this.add('rain',{x,y,targets,seed,water})
+ this.drops.set(e,origins.map(({x,y})=>({x,y})))
+ if(water){
+ this.note('m',seed>.5?76:72,.44,1800,targets[0].x,1050)
+ this.note('b',79,.19,1650,targets[1].x,1180)
+ this.message('rain',x,y-.12,1400)
+ }
+ return
+ }
+ if(['lily','mist','cap'].includes(k)){
+ const u={x:.28+seed*.44,y:.715+.08*Math.sin(32*seed)}
+ this.plant(u,{lily:4,mist:3,cap:9}[k],21)
+ this.note('p',scale[5+Math.floor(5*seed)],.55,1950,u.x)
  }
  if(k==='hug'){x=.5;y=.5;this.plant({x,y},2,48,{},3400)}
  if(k==='harvest')this.plant({x,y},2,clamp(innerWidth*.1,38,69),{special:this.signature()},170)
@@ -202,7 +232,8 @@ export class Garden{
  }
  if(['spread','bloom','smile','sun','wave'].includes(k)){
  for(let j=0;j<7;j++){
- this.plant({x:clamp(x+(j%2?-1:1)*(j+1)*.052,.06,.94),y:clamp(y+.07*sin(j*7),.18,.86)},k==='wave'?6:j%4,19,{},110*j)
+ let p={x:clamp(x+(j%2?-1:1)*(j+1)*.052,.06,.94),y:clamp(.73+.06*sin(j*7),.56,.85)}
+ if((k==='wave'||j<3)&&!this.events.some(e=>e.type==='plant'&&distance(e,p)<68))this.plant(p,k==='wave'?6:j%2,19,{},140*j)
  if(k==='wave')this.note(j%3?'h':'g',scale[j+3],.42,1500,x,115*j)
  }
  }

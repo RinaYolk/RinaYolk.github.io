@@ -43,4 +43,4 @@ https://gallica.bnf.fr/ark:/12148/bpt6k9242773
 https://imslp.org/wiki/Symphony_No.9%2C_Op.125_(Beethoven%2C_Ludwig_van)
 
 5. 原创资源与本地代码
-pool.webp、phone.webp 是本项目通过 OpenAI 图像生成工具制作的两种画幅背景。seed.svg、线性图标、植物、粒子与交互由本项目代码绘制。启动服务改编自同一 CTB 工作区的 Seasons。本项目没有接入云端识别、分析统计或外部在线音乐服务。
+当前版本用 horizon.mjs 与 art.mjs 代码实时绘制天空、远山、湖面与花朵。seed.svg、线性图标、植物、粒子与交互由本项目代码绘制。启动服务改编自同一 CTB 工作区的 Seasons。本项目没有接入云端识别、分析统计或外部在线音乐服务。

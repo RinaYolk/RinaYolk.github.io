@@ -3,10 +3,11 @@ const {sin,cos,PI,abs,min,max,sqrt}=Math,T=PI*2
 export const clamp=(n,l=0,h=1)=>max(l,min(h,n))
 const ease=x=>1-(1-clamp(x))**3
 const rand=x=>{let f=sin(x*173.37+3.9)*48135;return f-Math.floor(f)}
-const ivory='#fff6de',gold='#ffda89',sage='#a8c68e',sky='#b5e9ff',rose='#f5c3bc',lilac='#d3c4ef'
-const colors=[ivory,rose,'#eda39b',ivory,sky,sage,'#adc690','#96cea6',ivory,'#eca987']
-let c,W,H,U,time,night,sway,bob,zoom,low,dense
-const sprites=new WeakMap()
+const ivory='#fff6e6',gold='#f9dfa3',sage='#81bfc0',sky='#b5e9ff',rose='#f5c3bc',lilac='#d3c4ef'
+const winter=['#a7e8f7','#b6b9ff','#dab5f8','#e0ecff','#99ccd9']
+const colors=[...winter,'#75b6af','#98d8d1','#9ad2ce',ivory,'#cfacf8']
+let c,W,H,U,time,night,sway,bob,zoom,low
+
 function line(x,y,X,Y,col,w=1){c.beginPath();c.moveTo(x,y);c.lineTo(X,Y);stroke(col,w)}
 function stroke(col,w){c.strokeStyle=col;c.lineWidth=w;c.stroke()}
 function fill(col){c.fillStyle=col;c.fill()}
@@ -65,22 +66,91 @@ function flower(r,kind,s,q=1,col=colors[kind],special){
  }
  c.restore()
 }
-function plant(e,age,boost,light){
- if(!dense||age<2900||e.special||light>.04||boost>.03)return botanical(e,age,boost,light)
- let tex=sprites.get(e)
- if(!tex||tex.u!==U||Math.abs(tex.n-night)>.4||Math.abs(tex.z-zoom)>.08){
- const saved=c,r=Math.ceil(e.size*U*zoom)
- const img=document.createElement('canvas'),w=img.width=r*6,h=img.height=r*9
- c=img.getContext('2d');c.translate(w/2,h/4);c.lineCap='round'
- const wind=sway,dy=bob;sway=0;bob=0
- botanical({...e,x:0,y:0},age,0,0)
- sway=wind;bob=dy;c=saved
- tex={img,u:U,n:night,z:zoom};sprites.set(e,tex)
+function iris(r,k,s,q=1,col=winter[k%5],shine=0){
+ if(q<=0)return
+ c.save()
+ glow(0,0,r*2.35,col,(.23+shine*.44)*q)
+ glow(0,0,r*1.12,col,(.22+shine*.23)*q)
+ const petals=k===0?6:k===2?8:5
+ c.rotate(s*3)
+ for(let j=0;j<petals;j++){
+ c.rotate(T/petals)
+ let open=ease((q-j*.028)/.84)
+ let length=r*(.87+.18*rand(s+j))*open,b=length*(k===2?.245:.326)
+ if(length<.1)continue
+ let g=c.createLinearGradient(0,0,0,-length)
+ g.addColorStop(0,'#f2fcffff');g.addColorStop(.34,col+'dd');g.addColorStop(1,col+'76')
+ c.beginPath();c.moveTo(0,0)
+ c.bezierCurveTo(-b*.67,-length*.18,-b*1.76,-length*.95,-b*.08,-length)
+ c.bezierCurveTo(b*1.4,-length*1.05,b*1.12,-length*.37,0,0)
+ fill(g);stroke('#edfcff50',.65)
+ if(r>15)line(0,0,-b*.12,-length*.77,'#ffffff44',.65)
  }
- const img=tex.img
- c.save();c.translate(e.x*W,e.y*H+img.height*.41)
- c.rotate(sway+.028*sin(time*.0016+e.seed*15))
- c.drawImage(img,-img.width/2,-img.height*.66+bob*e.size);c.restore()
+ glow(0,0,r*.47,'#ffffee',.78);dot(0,0,Math.max(1,r*.09),'#fff8d6')
+ for(let n=0;n<6;n++)dot(r*.17*cos(n*T/6),r*.17*sin(n*T/6),.82,ivory)
+ c.restore()
+}
+function filament(x,y,base,off,r,col,s,wind){
+ c.save()
+ const h=base-y,ax=x+wind
+ const g=c.createLinearGradient(0,y,0,base)
+ g.addColorStop(0,col+'dc');g.addColorStop(.72,'#7ebcca75');g.addColorStop(1,'#527fb539')
+ c.beginPath();c.moveTo(x+off,base)
+ c.bezierCurveTo(x+off*.8+r*.5,base-h*.46,ax+Math.sin(s*9)*r*1.75,y+h*.34,ax,y)
+ stroke(g,clamp(r*.055,.82,1.85))
+ c.restore()
+}
+function shore(home,mirror,planted){
+ const phone=W/H<.82
+ if(!mirror){
+ const mx=W*(phone?.81:.775)
+ for(let j=0;j<(low?16:38);j++){
+ let y=H*(.758+rand(j+35)*.21),offset=cos(j*2+time*.00046)
+ let x=mx+(rand(j)-.5)*W*.114+offset*7
+ c.globalAlpha=(.32+sin(time*.0015+2*j)*.22)*clamp((H-y)/(.23*H))
+ line(x,y,x+U*(8+rand(j+2)*31),y,'#fff3dc',1)
+ }
+ c.globalAlpha=1
+ }
+ // Only a few windblown stems, with the tallest well away from the middle.
+ const sides=[[[.039,.71,16],[.102,.606,26],[.158,.732,19],[.062,.875,25],[.206,.856,13]],[[.045,.59,15],[.086,.71,29],[.151,.802,18],[.027,.838,15]]]
+ if(mirror)return
+ for(let i=0;i<2;i++){
+ c.save()
+ if(i){c.translate(W,0);c.scale(-1,1)}
+ c.globalAlpha=home?1:planted>.5?.18:.39
+ for(let j=0;j<(phone?13:24);j++){
+ const t=rand(i*40+j),h=H*(.046+.165*rand(6*j+4)),x=W*(t*.293-.045)
+ c.save();c.globalAlpha*=.45
+ c.translate(x,H+3);c.rotate((i?-.25:.29)+Math.sin(j*7)*.52+.05*sin(time*.00066+j));c.scale(.25,.8)
+ leaf(0,0,0,h,'#82cad995')
+ c.restore()
+ }
+ for(let [j,[u,v,z]] of sides[i].entries()){
+ if(phone&&j>2)continue
+ let s=rand(i*17+j*8+2),x=u*W,y=H*(phone?.78+(v-.59)*.55:v),r=z*U*(phone?.81:1)
+ let wind=sin(time*.00072+7*s)*r*.22
+ let col=winter[[1,0,2,1,0,2,1,0,1][i*5+j]]
+ filament(x,y,H*1.04,-.055*W,r,col,s,wind)
+ c.save();c.translate(x+wind,y)
+ c.rotate((s-.5)*.8+wind*.013);c.scale(1,.72+s*.27)
+ iris(r,j%2,s,1,col);c.restore()
+ }
+ c.restore()
+ }
+}
+function plant(e,age,boost,light){
+ if(e.special||e.kind>=3){botanical(e,age,boost,light);return}
+ let r=U*e.size*zoom*(1+boost*.08+light*.13),s=e.seed
+ let v=ease(age/720),path=e.trail||e.bud!=null
+ let base=path?e.y*H+1:H*1.03
+ let wind=(path?0:Math.min(240,base-e.y*H))*(.032*sin(time*.001+s*18)+sway*.45)*v
+ let x=e.x*W,y=e.y*H+(1-v)*(path?0:Math.min(128,base-e.y*H))+bob*r
+ const col=e.col||winter[e.kind]
+ if(!path)filament(x,y,base,Math.sin(s*14)*Math.min(64,W*.047),Math.max(r,12),col,s,wind)
+ c.save();c.translate(x+wind,y);c.rotate(s*.77-.36+sway*.48);c.scale(1,.72+.28*s)
+ if(age<570)glow(0,0,r*1.3,col,.58*(1-age/570))
+ iris(r,e.kind,s,clamp(age/950),col,light+.36*night);c.restore()
 }
 function botanical(e,age,boost,light){
  let {x,y,kind:k,seed:s,size}=e
@@ -159,8 +229,9 @@ function trail(e){
  }
  if(e.brush===3){stroke('#ffe9a555',.85);return}
  if(e.brush===2)return
- stroke('#234837b0',3.1*U);stroke('#bdd197dd',1.4*U)
- for(let i=2;i<p.length&&p[i].t<=time;i+=3){
+ stroke(e.brush?'#8ed5d797':'#b4d8fa70',1.13*U)
+ if(e.brush!==1)return
+ for(let i=2;i<p.length&&p[i].t<=time;i+=6){
  let a=p[i-1],b=p[i]
  leaf(b.x*W,b.y*H,Math.atan2((b.y-a.y)*H,(b.x-a.x)*W)+(i%2?.58:2.52),U*(12+rand(i+e.seed)*20)*ease((time-b.t)/400),i%2?'#bdd597':'#8fc5a4')
  }
@@ -184,13 +255,51 @@ function drawBuds(index,opened){
  c.restore()
  }
 }
-function fx(e,a,plants){
+function dew(e,a,j,target,source,lids){
+ const duration=1050+75*j
+ const endX=W*target.x,endY=H*target.y,dt=a-duration
+ if(dt>=0){
+ const t=clamp(dt/1750)
+ if(t>=1)return
+ c.save();c.globalAlpha=(1-t)**2*(e.water?1:.56)
+ glow(endX,endY,56,sky,.52)
+ for(let k=0;k<2;k++){
+ let r=(t+.03)*(k?43:78)*U
+ c.beginPath();c.ellipse(endX,endY,r,r*.21,0,0,T);stroke('#c1f7ff',1.1)
+ }
+ for(let k=0;k<6;k++){
+ let r=rand(e.seed+k)
+ dot(endX+sin(k*21)*t*58,endY-(54+r*43)*t*(1-t),1.45,ivory)
+ }
+ c.restore();return
+ }
+ const t=a/duration,side=j?1:-1
+ let o=source?.[j]||{x:target.x,y:Math.min(.35,target.y-.23)}
+ const follow=lids?.[j]
+ if(follow&&source&&t<.31&&Math.hypot(follow.x-o.x,follow.y-o.y)<.12){
+ const w=.24*(1-t/.31)
+ o.x+=(follow.x-o.x)*w;o.y+=(follow.y-o.y)*w
+ }
+ const startX=W*o.x,startY=H*o.y
+ const px=u=>startX+(endX-startX)*u**3+side*U*5*sin(u*PI)
+ const py=u=>startY+(endY-startY)*(.23*u+.77*u*u)
+ let x=px(t),y=py(t),r=U*(e.water?3.6:2.65)*(.68+.44*t)
+ c.save();c.globalAlpha=ease(a/115)
+ for(let n=1;n<11;n++){
+ let u=t-.013*n;if(u<0)break
+ c.save();c.globalAlpha*=.43*(1-n/11)
+ dot(px(u),py(u),r*(1-n/11)*.73,'#a0f5ff');c.restore()
+ }
+ glow(x,y,5*r,'#62ecff',.57)
+ dot(x,y,r,'#8ff4ff',r*1.35);dot(x-r*.25,y-r*.33,r*.52,'#f4ffff')
+ c.restore()
+}
+function fx(e,a,plants,state){
  let x=e.x*W,y=e.y*H,s=e.seed,k=e.type
  if(k==='rain'){
- const t=clamp(a/930),Y=y-(1-t*t)*H*.42
- if(t<1){glow(x,Y,21,sky,.65);dot(x,Y,4,sky,7);dot(x-1,Y-2,1.7,'white')}
- else{let u=clamp((a-930)/2050);c.save();c.globalAlpha=1-u;glow(x,y,85,sky,.5)
- for(let j=0;j<2;j++){c.beginPath();c.ellipse(x,y,(u+.02)*92/(1+j*.4),(u+.02)*28/(1+j*.4),0,0,T);stroke(sky,1.5)}c.restore()}
+ const targets=e.targets||[{x:e.x-.044,y:e.y},{x:e.x+.044,y:e.y}]
+ if(a>2900)state.drops?.delete(e)
+ else targets.forEach((pt,j)=>dew(e,a,j,pt,state.drops?.get(e),state.lids))
  }
  if(k==='hug'){
  let u=ease((a-850)/3500)*clamp((9900-a)/2300)
@@ -201,11 +310,11 @@ function fx(e,a,plants){
  const at=t=>[W*(.5+dir*(.57-.17*u-.15*sin(t*PI)-.08*t)),H*(1-t*.81)]
  c.beginPath()
  for(let i=0;i<=80*u;i++)c.lineTo(...at(i/80))
- stroke('#c9d399',2.3)
+ stroke('#c9d4ffbb',1.5)
  for(let j=0;j<27*u;j++){
  const [X,Y]=at(j/27)
- leaf(X,Y,(j%2?-1:1)*dir,47*U*min(1,27*u-j))
- if(j%4===1){c.save();c.translate(X,Y);flower(25*U,j%3,rand(j*dir),ease(27*u-j));c.restore()}
+ if(j%2)leaf(X,Y,(j%4===1?-1:1)*dir,34*U*min(1,27*u-j),'#a6cfe893')
+ if(j%8===2){c.save();c.translate(X,Y);iris(24*U,j%3,rand(j*dir),ease(27*u-j));c.restore()}
  }
  c.restore()
  }
@@ -285,7 +394,7 @@ export function draw(canvas,state){
  if(e.type==='path')trails.push(e)
  if(e.type==='echo'&&a<1600)echo.push(e)
  if(e.type==='fist'&&a<2300)fade=sin(a/2300*PI)
- if(['bloom','smile','rain'].includes(e.type)&&a<3600)boost=max(boost,sin(a/3600*PI))
+ if(['bloom','smile'].includes(e.type)&&a<3600)boost=max(boost,sin(a/3600*PI))
  if(e.type==='wave'&&a<3700)wind=.29*sin(a*.003)*sin(a/3700*PI)
  if(e.type==='star'||a<10000&&!['plant','path','note','pose','text','chord'].includes(e.type))effects.push(e)
  }
@@ -293,7 +402,7 @@ export function draw(canvas,state){
  if(dark>0){c.fillStyle='rgba(11,21,55,'+dark*.72+')';c.fillRect(0,0,W,H);c.globalAlpha=dark
  for(let j=0;j<(low?70:155);j++){let x=rand(j+15)*W,y=rand(j*2)*H*.73;dot(x,y,.5+rand(j*11),ivory);if(j%14===0)star(x,y,3+sin(time*.001+j))}
  c.globalAlpha=1}
- const count=(low?20:home?66:plants.length>60?18:40)
+ const count=(low?10:home?26:plants.length>60?8:14)
  for(let i=0;i<count;i++){
  let x=rand(i+4)*W+sin(time*.00035+i)*27,y=rand(i+23)*H+cos(time*.00038+i*3)*20
  c.globalAlpha=(.52+.37*sin(i*17+time*.0011))*(1-fade)
@@ -302,17 +411,18 @@ export function draw(canvas,state){
  if(i%11===0)star(x,y,r*2.9)
  }
  c.globalAlpha=1
+ shore(home,state.mirror,plants.length)
  if(home)return
  sway=(body?.s||0)+wind;zoom=body?.z||1;bob=body?.b||0
  if(mode)drawBuds(mode,opened)
  for(let e of trails)trail(e)
- dense=plants.length>(low?14:34);plants.sort((a,b)=>a.size-b.size)
+ plants.sort((a,b)=>a.size-b.size)
  for(let e of plants){
  let a=time-e.t,light=0
- for(let drop of effects)if(drop.type==='rain'&&time-drop.t>930&&time-drop.t<3000&&Math.hypot(e.x-drop.x,e.y-drop.y)<.16)light=Math.max(light,sin((time-drop.t-930)/2070*PI))
+ for(let drop of effects)if(drop.type==='rain'&&time-drop.t>1050&&time-drop.t<3000&&(drop.targets||[drop]).some(p=>Math.hypot(e.x-p.x,e.y-p.y)<.085))light=Math.max(light,sin((time-drop.t-1050)/1950*PI))
  for(let f of echo)if(Math.hypot(e.x-f.x,e.y-f.y)<.135)light=sin((time-f.t)/1600*PI)
  plant(e,a+boost*550,boost,light)
  }
- for(let e of effects)fx(e,time-e.t,plants)
+ for(let e of effects)fx(e,time-e.t,plants,state)
  drawHands(hands,now)
 }

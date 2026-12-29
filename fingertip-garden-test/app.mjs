@@ -1,3 +1,4 @@
+import {horizon} from './horizon.mjs'
 import {draw,portrait,clamp} from './art.mjs'
 import {Garden,words} from './garden.mjs'
 import {icon,decorate} from './icons.mjs'
@@ -7,7 +8,7 @@ const {config}=camera,{scores,prefs}=audio
 const $=s=>document.querySelector(s),all=s=>[...document.querySelectorAll(s)],action=k=>$('[data-a="'+k+'"]')
 const art=$('#art'),modal=$('dialog'),home=$('#home'),stage=$('#play'),tip=$('#tip')
 const labels=['花朵','藤蔓','蝴蝶','星光'],icons=['flower','leaf','fly','star']
-let live=false,brush=0,hands=[],eyes=0,tipTimer,frame=0,interval=16,head=0,nod=0,sway=0,zoom=1,lastPose=0,preReplay,fromShelf=false,records=[],chosen,loading=false,savedAt=-1,opening=false
+let lids=null,live=false,brush=0,hands=[],eyes=0,tipTimer,frame=0,interval=16,head=0,nod=0,sway=0,zoom=1,lastPose=0,preReplay,fromShelf=false,records=[],chosen,loading=false,savedAt=-1,opening=false
 let garden
 garden=new Garden(ui)
 function ui(kind,value){
@@ -48,28 +49,32 @@ function selectMode(){
  option('invisible','hand','隐形魔法师','只看见指尖的微光，隐藏真实影像。',!config.mirror)+
  option('mirror','camera','镜中花园','显示镜像画面，让花朵在身边盛开。',config.mirror)+
  option('mouse','mouse','自由画布','使用鼠标或触屏，无需摄像头。')+
- '<h3>摄像头识别范围</h3>'+check('two','同时识别双手',config)+check('face','面部动作 · 眨眼、闭眼与吹气',config)+check('pose','身体动作 · 摇摆与拥抱',config)+
+ '<h3>摄像头识别范围</h3>'+check('two','同时识别双手',config)+check('face','面部动作 · 眨眼落泪、闭眼与吹气',config)+check('pose','身体动作 · 摇摆与拥抱',config)+
  '<p>默认仅识别手部。画面只在本机分析，不录制、不上传，也不会使用麦克风。</p>'+
  (camera.running()?row(btn('toggleMirror',config.mirror?'隐藏真实影像':'显示真实影像'),btn('stop','关闭摄像头')):''))
 }
 function sound(){
  sheet('声音与画面','<label>音量<input aria-label="音量" type="range" value="'+prefs.volume+'"></label>'+check('ambient','林间风声')+check('drum','打击乐')+check('reply','停下时，让花园回应旋律')+check('words','偶尔浮现的文字')+check('visual','显示植物与光影')+row(btn('mute',prefs.volume?'全部静音':'打开声音'),btn('only','纯音乐'),btn('visual','纯视觉'))+row(btn('close','完成','primary')))
 }
-const spells={rain:'露珠',night:'昼夜',hug:'拥抱自己',smile:'微笑',fly:'蝴蝶',blow:'吹散蒲公英',bloom:'盛开',wave:'挥手',clap:'轻拍',spread:'展开',gather:'靠近',fist:'握拳',sun:'抬臂',harvest:'捧花',tilt:'歪头',bow:'点头',sway:'摇摆',near:'走近',far:'退后'}
+const spells={rain:'双眼泪珠',night:'昼夜',hug:'拥抱自己',smile:'微笑',fly:'蝴蝶',blow:'吹散蒲公英',bloom:'盛开',wave:'挥手',clap:'轻拍',spread:'展开',gather:'靠近',fist:'握拳',sun:'抬臂',harvest:'捧花',tilt:'歪头',bow:'点头',sway:'摇摆',near:'走近',far:'退后',lily:'铃兰',mist:'满天星',cap:'小蘑菇'}
 function guide(){
  sheet('魔法图鉴','<p>按住、移动、松开。位置越高，音符越高。停一会儿，听听花园怎样回答。</p><h3>指尖</h3>'+
  labels.map((l,j)=>option('brush'+j,icons[j],['食指 · 花朵','中指 · 藤蔓','无名指 · 蝴蝶','小指 · 星光'][j],['钢琴','竖琴','长笛','八音盒'][j]+'　与拇指轻捏，或点击选用',brush===j)).join('')+
- '<p>张开手掌一秒可看图标。试着画圆、挥手或握拳。双手轻拍、靠近、拉开，或并拢向上捧起。</p><h3>眼睛和身体</h3><p>在摄像头设置里单独开启。眨眼落下露珠，闭眼三秒切换昼夜。张嘴唤来蝴蝶，收拢嘴唇吹散蒲公英。双手放在对侧肩头，轻轻抱住自己。</p><h3>也可以轻触施展</h3>'+row(...Object.entries(spells).map(([k,v])=>btn('cast-'+k,v))))
+ '<p>张开手掌一秒可看图标。试着画圆、挥手或握拳。双手轻拍、靠近、拉开，或并拢向上捧起。</p><h3>眼睛和身体</h3><p>在摄像头设置里单独开启。眨眼时，双眼各落下一颗泪珠，闭眼三秒切换昼夜。张嘴唤来蝴蝶，收拢嘴唇吹散蒲公英。双手交叉，搭在对侧肩头或上臂，停一小会儿。</p><h3>也可以轻触施展</h3>'+row(...Object.entries(spells).map(([k,v])=>btn('cast-'+k,v))))
 }
 function receive(k,...a){
  if(k==='fail'){loading=false;sheet('继续用自由画布','<p>'+a[0]+'</p>'+row(btn('mouse','鼠标或触屏创作','primary')));return}
+ if(k==='lids'){lids=a[0];return}
  if(k==='hands'){hands=a[0];return}
  if(k==='eyes'){if(eyes>300||a[0]>300)audio.hush(a[0]>300?.42:1);eyes=a[0];return}
  if(k==='tip'){loading=false;if(prefs.words||!a[0].startsWith('试着'))say(a[0],7800);else ui('clearTip');return}
  if(k==='up'){garden.up(a[0]);return}
  if(!live||garden.replaying||modal.open||document.hidden)return
  if(k==='down'||k==='move'){let p=a[1];p.x=clamp(p.x);p.y=clamp(p.y);garden[k](...a)}
- if(k==='cast')garden.magic(a[0],a[1],a[0]==='night'&&eyes>=3000)
+ if(k==='cast'){
+ if(a[0]==='hug')ui('clearTip')
+ garden.magic(a[0],a[1],a[0]==='night'&&eyes>=3000)
+ }
  if(k==='pose'){sway=a[0];zoom=a[1]}
  if(k==='head'){head=a[0];nod=a[1]}
  if((k==='head'||k==='pose')&&garden.time-lastPose>95){
@@ -142,10 +147,9 @@ function saveForm(){
 function exportImage(cover){
  const canvas=document.createElement('canvas')
  canvas.width=cover?1200:Math.round(innerWidth*2);canvas.height=cover?1200:Math.round(innerHeight*2)
- const ctx=canvas.getContext('2d'),img=$('#pool'),w=canvas.width,h=canvas.height
- let k=Math.max(w/img.naturalWidth,h/img.naturalHeight)*1.08
- ctx.fillStyle='#102a24';ctx.fillRect(0,0,w,h);ctx.globalAlpha=cover?.4:.68
- ctx.drawImage(img,(w-img.naturalWidth*k)/2,(h-img.naturalHeight*k)/2,img.naturalWidth*k,img.naturalHeight*k);ctx.globalAlpha=1
+ const ctx=canvas.getContext('2d'),w=canvas.width,h=canvas.height
+ horizon(canvas,w,h)
+ if(cover){ctx.fillStyle='#0e173369';ctx.fillRect(0,0,w,h)}
  if(cover){let f=document.createElement('canvas');portrait(f,garden.signature());ctx.drawImage(f,80,80,1040,1040)}
  else{
  const layer=document.createElement('canvas');layer.width=w;layer.height=h
@@ -198,7 +202,7 @@ function perform(a){
  }
  }else garden.magic(k)
  }
- if(['rain','night','hug','harvest'].includes(a))garden.magic(a)
+ if(['rain','night','hug','harvest'].includes(a))garden.magic(a,a==='rain'&&lids?{x:.5,y:.5,lids}:undefined)
  if(a==='songs')sheet('选择画布',scores.map((s,j)=>option('mode'+j,j?'songs':'leaf',s.name,s.title+(j?' · 触碰发光的花苞':''),j===garden.mode)).join(''))
  if(a.startsWith('mode')){
  let index=+a.slice(4)
@@ -264,6 +268,7 @@ document.addEventListener('visibilitychange',()=>{
 })
 function resize(){
  let ratio=Math.min(devicePixelRatio,innerWidth<700?1.6:2,Math.sqrt(3900000/(innerWidth*innerHeight)))
+ horizon($('#pool'),innerWidth,innerHeight,ratio)
  art.width=Math.round(innerWidth*ratio);art.height=Math.round(innerHeight*ratio)
 }
 resize();addEventListener('resize',resize)
@@ -280,7 +285,7 @@ function render(t){
  if(garden.replaying)$('progress').value=clamp(garden.time/garden.length)
  if(!modal.open)camera.pump(t,slow)
  }
- draw(art,{w:innerWidth,h:innerHeight,now:t,clock:live?garden.time:t,events:live?garden.events:[],mode:live?garden.mode:0,home:!live,hands,eyes,hidden:live&&!prefs.visual,slow})
+ draw(art,{lids,drops:garden.drops,mirror:document.body.classList.contains('show'),w:innerWidth,h:innerHeight,now:t,clock:live?garden.time:t,events:live?garden.events:[],mode:live?garden.mode:0,home:!live,hands,eyes,hidden:live&&!prefs.visual,slow})
  requestAnimationFrame(render)
 }
 requestAnimationFrame(render)
