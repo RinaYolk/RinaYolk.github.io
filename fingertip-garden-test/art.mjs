@@ -278,7 +278,8 @@ export function draw(canvas,state){
  night=mode===1||mode===3?1:0
  for(let e of events){
  let a=time-e.t;if(a<0)continue
- if(e.type==='night'){night+=(Number(e.on)-night)*ease(a/1700);continue}
+ if(e.type==='dusk'&&a<3000){night+=(Number(e.on)-night)*clamp((a-1000)/2000)*.9;continue}
+ if(e.type==='night'){night+=(Number(e.on)-night)*(e.closedEyes?.9+.1*ease(a/550):ease(a/1700));continue}
  if(e.type==='pose')body=e
  if(e.type==='plant'){plants.push(e);if(e.bud!=null)opened.add(e.bud)}
  if(e.type==='path')trails.push(e)

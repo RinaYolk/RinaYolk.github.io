@@ -177,11 +177,14 @@ export class Garden{
  }
  return {layers:Math.min(5,2+circles+Math.floor(seed*2)),len:.92+Math.min(.56,length*.085),col:this.night?'#c5c8fb':['#f8bea9','#fee9c3','#f0bacb','#ffe6dc'][Math.floor(seed*4)],seed,rain,stars,core:13+inst.size*4,speed:900+Math.min(1700,slow/(count||1)*.53)}
  }
- magic(k,p={x:.5,y:.5}){
+ magic(k,p={x:.5,y:.5},closedEyes=false){
  if(this.replaying)return
  this.groupStart()
  let x=clamp(p.x,.05,.95),y=clamp(p.y,.14,.84),seed=Math.random()
- if(k==='night'){this.night=!this.night;this.ui('mode',this.mode)}
+ if(k==='night'){
+ this.night=!this.night;this.ui('mode',this.mode)
+ if(closedEyes)this.add('dusk',{on:this.night},Math.max(0,this.time-3000))
+ }
  if(k==='rain'){
  let a=this.events.filter(e=>e.type==='plant'&&e.t<=this.time).sort((a,b)=>Math.abs(a.x-x)-Math.abs(b.x-x))[0]
  x=a?.x??x;y=clamp((a?.y??.57)+.06,.31,.83)
@@ -191,7 +194,7 @@ export class Garden{
  }
  if(k==='hug'){x=.5;y=.5;this.plant({x,y},2,48,{},3400)}
  if(k==='harvest')this.plant({x,y},2,clamp(innerWidth*.1,38,69),{special:this.signature()},170)
- this.add(k,{x,y,seed,on:this.night})
+ this.add(k,{x,y,seed,on:this.night,closedEyes})
  if(['hug','harvest','night','gather','bloom','sun','spread','smile'].includes(k)){
  let delay=k==='hug'?3500:0
  let ch=chords[this.chord]
@@ -241,8 +244,8 @@ export class Garden{
  }
  if(!this.replaying&&!this.strokes.size&&this.time-this.last>2450&&this.phrase.length)this.respond()
  if(!this.replaying&&!this.idle&&this.time-this.last>23000&&this.seq>=this.queue.length){this.idle=true;this.message('idle')}
- let fx=this.events.findLast(e=>e.t<=this.time&&['hug','fist','blow'].includes(e.type)),a=this.time-(fx?.t??-1e5)
- let wet=fx?.type==='hug'&&a<3300?.34:fx?.type==='fist'&&a<1600?.26:fx?.type==='blow'&&a<2100?1.5:1
+ let fx=this.events.findLast(e=>e.t<=this.time&&['hug','fist','blow','dusk'].includes(e.type)),a=this.time-(fx?.t??-1e5)
+ let wet=fx?.type==='dusk'&&a>300&&a<3000?.42:fx?.type==='hug'&&a<3300?.34:fx?.type==='fist'&&a<1600?.26:fx?.type==='blow'&&a<2100?1.5:1
  if(wet!==this.wet){audio.hush(wet);this.wet=wet}
  if(this.replaying&&this.time>=this.length)this.ui('end')
  }

@@ -44,7 +44,7 @@ function confirmBox(title,body,yes,op){
  action('accept').onclick=()=>{close();op()}
 }
 function selectMode(){
- sheet('怎样走进花园？',
+ sheet(!live&&prefs.words?'今天，想在这里待一会儿吗？':'怎样走进花园？',
  option('invisible','hand','隐形魔法师','只看见指尖的微光，隐藏真实影像。',!config.mirror)+
  option('mirror','camera','镜中花园','显示镜像画面，让花朵在身边盛开。',config.mirror)+
  option('mouse','mouse','自由画布','使用鼠标或触屏，无需摄像头。')+
@@ -69,7 +69,7 @@ function receive(k,...a){
  if(k==='up'){garden.up(a[0]);return}
  if(!live||garden.replaying||modal.open||document.hidden)return
  if(k==='down'||k==='move'){let p=a[1];p.x=clamp(p.x);p.y=clamp(p.y);garden[k](...a)}
- if(k==='cast')garden.magic(...a)
+ if(k==='cast')garden.magic(a[0],a[1],a[0]==='night'&&eyes>=3000)
  if(k==='pose'){sway=a[0];zoom=a[1]}
  if(k==='head'){head=a[0];nod=a[1]}
  if((k==='head'||k==='pose')&&garden.time-lastPose>95){
