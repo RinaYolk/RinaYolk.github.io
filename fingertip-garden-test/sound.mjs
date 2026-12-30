@@ -22,10 +22,15 @@ const level={p:.54,h:.48,f:.27,b:.16,m:.38,c:.23,d:.35,g:.48}
 const cache=new Map(),active=new Map()
 let ctx,output,wet,air,echo,wind,epoch=0
 export const prefs={volume:65,ambient:true,drum:true,reply:true,words:true,visual:true}
+let rush=0
+export function breeze(amount){
+ if(!ctx||Math.abs(amount-rush)<.028&&amount!==0||rush===amount)return
+ rush=amount;air.gain.setTargetAtTime(prefs.ambient?wind*(1+2.1*rush):0,ctx.currentTime,.11)
+}
 export function adjust(){
  if(!ctx)return
  output.gain.setTargetAtTime(prefs.volume/100,ctx.currentTime,.045)
- air.gain.setTargetAtTime(prefs.ambient?wind:0,ctx.currentTime,.2)
+ air.gain.setTargetAtTime(prefs.ambient?wind*(1+2.1*rush):0,ctx.currentTime,.2)
 }
 export function hush(v=1){
  if(ctx){wind=.064*v;adjust();wet.gain.setTargetAtTime(v,ctx.currentTime,.33)}
@@ -83,6 +88,6 @@ export function release(id,f=.38){
  a.env.gain.cancelScheduledValues(t);a.env.gain.setTargetAtTime(0,t,f*.24)
  a.src.stop(t+f);active.delete(id)
 }
-export function silence(){epoch++;for(let id of active.keys())release(id,.055);hush()}
+export function silence(){epoch++;rush=0;for(let id of active.keys())release(id,.055);hush()}
 export function pause(paused){if(ctx)paused?ctx.suspend():ctx.resume()}
-export function stop(){if(ctx){epoch++;active.clear();ctx.close();ctx=null}}
+export function stop(){rush=0;if(ctx){epoch++;active.clear();ctx.close();ctx=null}}

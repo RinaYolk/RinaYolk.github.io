@@ -56,11 +56,24 @@ function selectMode(){
 function sound(){
  sheet('声音与画面','<label>音量<input aria-label="音量" type="range" value="'+prefs.volume+'"></label>'+check('ambient','林间风声')+check('drum','打击乐')+check('reply','停下时，让花园回应旋律')+check('words','偶尔浮现的文字')+check('visual','显示植物与光影')+row(btn('mute',prefs.volume?'全部静音':'打开声音'),btn('only','纯音乐'),btn('visual','纯视觉'))+row(btn('close','完成','primary')))
 }
-const spells={rain:'双眼泪珠',night:'昼夜',hug:'拥抱自己',smile:'微笑',fly:'蝴蝶',blow:'吹散蒲公英',bloom:'盛开',wave:'挥手',clap:'轻拍',spread:'展开',gather:'靠近',fist:'握拳',sun:'抬臂',harvest:'捧花',tilt:'歪头',bow:'点头',sway:'摇摆',near:'走近',far:'退后',lily:'铃兰',mist:'满天星',cap:'小蘑菇'}
+const spells={rain:'双眼泪珠',night:'昼夜',hug:'拥抱自己',smile:'微笑',fly:'蝴蝶',blow:'吹散蒲公英',bloom:'盛开',wave:'单手挥动',gust:'双手风浪',clap:'轻拍',spread:'展开',gather:'靠近',fist:'单手握拳',sun:'抬臂',harvest:'捧花',tilt:'歪头',bow:'点头',sway:'摇摆',near:'走近',far:'退后',lily:'铃兰',mist:'满天星',cap:'小蘑菇'}
 function guide(){
  sheet('魔法图鉴','<p>按住、移动、松开。位置越高，音符越高。停一会儿，听听花园怎样回答。</p><h3>指尖</h3>'+
  labels.map((l,j)=>option('brush'+j,icons[j],['食指 · 花朵','中指 · 藤蔓','无名指 · 蝴蝶','小指 · 星光'][j],['钢琴','竖琴','长笛','八音盒'][j]+'　与拇指轻捏，或点击选用',brush===j)).join('')+
- '<p>张开手掌一秒可看图标。试着画圆、挥手或握拳。双手轻拍、靠近、拉开，或并拢向上捧起。</p><h3>眼睛和身体</h3><p>在摄像头设置里单独开启。眨眼时，双眼各落下一颗泪珠，闭眼三秒切换昼夜。张嘴唤来蝴蝶，收拢嘴唇吹散蒲公英。双手交叉，搭在对侧肩头或上臂，停一小会儿。</p><h3>也可以轻触施展</h3>'+row(...Object.entries(spells).map(([k,v])=>btn('cast-'+k,v))))
+ '<p>张开手掌一秒可看图标。单手握拳收拢光点。双手轻拍、靠近、拉开，或并拢向上捧起。</p><h3>风浪和清空</h3><p>双手张开，向左或向右轻挥，花朵会顺着风依次摇摆。双手同时握拳约半秒，光环合拢时清空画布。提前松手可取消，清空后可撤销。</p><h3>眼睛和身体</h3><p>在摄像头设置里单独开启。眨眼时，双眼各落下一颗泪珠，闭眼三秒切换昼夜。张嘴唤来蝴蝶，收拢嘴唇吹散蒲公英。双手交叉，搭在对侧肩头或上臂，停一小会儿。</p><h3>也可以轻触施展</h3>'+row(...Object.entries(spells).map(([k,v])=>btn('cast-'+k,v))))
+}
+let restoreTimer,quietUntil=0
+function hideRestore(){
+ clearTimeout(restoreTimer);$('#restore').hidden=true
+}
+function clearCanvas(){
+ if(!garden.clearCanvas())return
+ lastPose=0;savedAt=-1;quietUntil=performance.now()+900
+ ui('clearTip');hideRestore()
+ if(!stage.classList.contains('quiet')&&prefs.words){
+ $('#restore').hidden=false
+ restoreTimer=setTimeout(hideRestore,6500)
+ }
 }
 function receive(k,...a){
  if(k==='fail'){loading=false;sheet('继续用自由画布','<p>'+a[0]+'</p>'+row(btn('mouse','鼠标或触屏创作','primary')));return}
@@ -70,6 +83,8 @@ function receive(k,...a){
  if(k==='tip'){loading=false;if(prefs.words||!a[0].startsWith('试着'))say(a[0],7800);else ui('clearTip');return}
  if(k==='up'){garden.up(a[0]);return}
  if(!live||garden.replaying||modal.open||document.hidden)return
+ if(k==='clear'){clearCanvas();return}
+ if(k==='cast'&&performance.now()<quietUntil&&!['gust','night'].includes(a[0]))return
  if(k==='down'||k==='move'){let p=a[1];p.x=clamp(p.x);p.y=clamp(p.y);garden[k](...a)}
  if(k==='cast'){
  if(a[0]==='hug')ui('clearTip')
@@ -85,7 +100,7 @@ function receive(k,...a){
  }
 }
 function reset(mode=0,record){
- garden.reset(mode,record);lastPose=0;savedAt=-1;stage.classList.remove('quiet')
+ hideRestore();quietUntil=0;garden.reset(mode,record);lastPose=0;savedAt=-1;stage.classList.remove('quiet')
 }
 function showStage(){
  live=true;stage.hidden=false;home.hidden=true;document.body.classList.add('live')
@@ -105,7 +120,7 @@ function enter(mode){
  loading=true;say('请在浏览器中选择是否允许摄像头。',18000);camera.openCamera(receive)
 }
 function leave(){
- camera.closeCamera();loading=false;garden.stopInputs();audio.stop();live=false;stage.hidden=true;home.hidden=false
+ hideRestore();garden.beforeClear=null;camera.closeCamera();loading=false;garden.stopInputs();audio.stop();live=false;stage.hidden=true;home.hidden=false
  document.body.classList.remove('live');stage.classList.remove('listening','quiet');$('#player').hidden=true
  preReplay=null;fromShelf=false;ui('clearTip');hands=[];eyes=0;config.mirror=false
 }
@@ -210,11 +225,12 @@ function perform(a){
  if(garden.events.length||garden.queue.length)confirmBox('更换画布？','未保存的创作将会清空。','更换',run);else run()
  }
  if(a==='hide'){stage.classList.toggle('quiet');ui('clearTip')}
- if(a==='undo'){garden.undo();ui('clearTip')}
+ if(a==='restore'){garden.restoreCanvas();lastPose=0;hideRestore();ui('clearTip')}
+ if(a==='undo'){garden.undo();lastPose=0;hideRestore();ui('clearTip')}
  if(a==='save')saveForm()
  if(a==='more')sheet('花园选项',option('guide','guide','魔法图鉴','查看动作或轻触施展')+option('songs','songs','旋律花园','跟着花苞奏出一首歌')+option('png','flower','保存当前画面','下载不含相机影像的图片')+row(btn('full','全屏'),btn('hideAll','隐藏界面'),btn('clear','清空画布'))+'<p><a href="LICENSES.txt" target="_blank" rel="noopener">素材与许可</a></p>')
  if(a==='hideAll'){close();perform('hide')}
- if(a==='clear')confirmBox('清空画布？','已保存的种子会保留。','清空',()=>reset(garden.mode))
+ if(a==='clear')confirmBox('清空画布？','已保存的种子会保留。','清空',clearCanvas)
  if(a==='exit')confirmBox('离开花园？',(garden.events.length&&savedAt!==garden.events.length?'没有保存的部分将会消失。':'')+(prefs.words?'希望你能带走一点这里的安静。':''),'离开',leave)
  if(a==='replay'){garden.stopInputs();replay(garden.snapshot())}
  if(a==='pause'){garden.paused=!garden.paused;audio.pause(garden.paused);decorate(action('pause'),garden.paused?'play':'pause',garden.paused?'继续':'暂停')}

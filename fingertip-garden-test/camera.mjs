@@ -77,7 +77,7 @@ export async function pump(t,slow){
  if(video.readyState<2)return
  for(let lane of workers){
  const {targets,ready}=lane
- const every=targets[0]==='face'?(slow?40:28):(slow?39:28)
+ const every=targets[0]==='face'?(slow?36:24):(slow?32:22)
  if(lane.busy||!ready.size||video.currentTime===lane.lastFrame||t-lane.prev<every)continue
  const k=ready.has('pose')&&lane.slot++%3===1?'pose':targets[0]
  if(!ready.has(k))continue

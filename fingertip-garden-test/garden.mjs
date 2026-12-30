@@ -9,7 +9,7 @@ export class Garden{
  constructor(ui){this.ui=ui;this.reset()}
  reset(mode=0,record=null){
  this.stopInputs();audio.silence()
- this.mode=mode;this.time=0;this.last=0;this.idle=false
+ this.beforeClear=null;this.responding=false;this.group=undefined;this.mode=mode;this.time=0;this.last=0;this.idle=false
  this.events=[];this.drops=new WeakMap();this.queue=record?structuredClone(record.events):[]
  this.length=record?.length||0;this.seq=0;this.paused=false;this.replaying=false;this.strokes=new Map()
  this.phrase=[];this.history=[];this.chord=0;this.chordAt=-5000;this.lastWord=-12000;this.hint=0;this.wet=1
@@ -18,6 +18,24 @@ export class Garden{
  add(type,data={},t=this.time,g=this.group){
  const e={type,t:Math.floor(t),g,...data}
  this.events.push(e);return e
+ }
+ // Retain a single in-memory undo point. It is never part of a saved seed.
+ clearCanvas(){
+ if(this.replaying)return false
+ this.stopInputs()
+ if(!this.queue.length&&!this.events.some(e=>!['pose','text','fist'].includes(e.type)))return false
+ const previous={...this,beforeClear:null,phrase:[],responding:false,wet:1}
+ const hint=this.hint
+ this.reset(this.mode);this.hint=hint
+ this.beforeClear=previous
+ return true
+ }
+ restoreCanvas(){
+ if(!this.beforeClear||this.replaying)return false
+ this.stopInputs();audio.silence()
+ Object.assign(this,this.beforeClear)
+ this.ui('mode',this.mode)
+ return true
  }
  groupStart(){this.group=id();this.history.push(this.group);this.last=this.time;this.idle=false;return this.group}
  note(i,n,v=.6,d=2000,x=.5,delay=0,g=this.group,reply=false){
@@ -187,6 +205,20 @@ export class Garden{
  if(this.replaying)return
  this.groupStart()
  let x=clamp(p.x,.05,.95),y=clamp(p.y,.14,.84),seed=Math.random()
+ if(k==='gust'){
+ const sources=(p.sources||[{x:.26,y:.52,dir:1},{x:.6,y:.42,dir:1}]).map(s=>({x:clamp(s.x),y:clamp(s.y),dir:s.dir<0?-1:1}))
+ const strength=clamp(p.strength??.77,.18,1)
+ const previous=this.events.findLast(e=>e.type==='gust'&&e.sounded)
+ const sounded=!previous||this.time-previous.t>1150
+ this.add('gust',{x,y,seed,sources,strength,sounded})
+ if(sounded){
+ const dir=sources[0].dir
+ const notes=chords[this.chord].slice(1)
+ if(dir<0)notes.reverse()
+ notes.forEach((n,i)=>this.note('h',n,.22+.13*strength,1650,.5+dir*(i-1)*.34,i*145))
+ }
+ return
+ }
  if(k==='night'){
  this.night=!this.night;this.ui('mode',this.mode)
  if(closedEyes)this.add('dusk',{on:this.night},Math.max(0,this.time-3000))
@@ -249,14 +281,16 @@ export class Garden{
  if(words[k]&&(k!=='night'||this.night))this.message(k,x,k==='hug'?.68:y-.12,k==='hug'?4900:k==='rain'?1100:1600)
  }
  undo(){
- this.stopInputs();const g=this.history.pop();if(!g){this.ui('tip','还没有可以撤销的笔画。');return}
+ this.stopInputs()
+ if(!this.history.length&&this.restoreCanvas())return
+ const g=this.history.pop();if(!g){this.ui('tip','还没有可以撤销的笔画。');return}
  audio.silence();this.events=this.events.filter(e=>e.g!==g);this.phrase=[]
  this.night=this.events.findLast(e=>e.type==='night'&&e.t<=this.time)?.on??[1,3].includes(this.mode)
  this.ui('mode',this.mode)
  }
  snapshot(){
  let events=[...this.events,...this.queue.slice(this.seq)].sort((a,b)=>a.t-b.t)
- let length=events.reduce((v,e)=>Math.max(v,e.t+(e.d||({hug:9900,harvest:4600,night:1900,blow:5200}[e.type]||1100)),e.end||0),Math.max(this.time,this.length))
+ let length=events.reduce((v,e)=>Math.max(v,e.t+(e.d||({hug:9900,harvest:4600,night:1900,blow:5200,gust:3300}[e.type]||1100)),e.end||0),Math.max(this.time,this.length))
  return structuredClone({events,length,mode:this.mode,flower:this.signature()})
  }
  tick(delta){
@@ -278,6 +312,9 @@ export class Garden{
  let fx=this.events.findLast(e=>e.t<=this.time&&['hug','fist','blow','dusk'].includes(e.type)),a=this.time-(fx?.t??-1e5)
  let wet=fx?.type==='dusk'&&a>300&&a<3000?.42:fx?.type==='hug'&&a<3300?.34:fx?.type==='fist'&&a<1600?.26:fx?.type==='blow'&&a<2100?1.5:1
  if(wet!==this.wet){audio.hush(wet);this.wet=wet}
+ const gust=this.events.findLast(e=>e.type==='gust'&&e.t<=this.time)
+ const phase=gust?(this.time-gust.t)/1550:1
+ audio.breeze(phase<1?gust.strength*Math.sin(phase*Math.PI)**2:0)
  if(this.replaying&&this.time>=this.length)this.ui('end')
  }
 }

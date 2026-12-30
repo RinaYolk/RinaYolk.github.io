@@ -9,7 +9,7 @@ async function configure({targets,rev}){
  if(rev!==revision)return
  if(tasks[k])continue
  const [name,model,options]={
- hand:['HandLandmarker','hand_landmarker',{numHands:2}],
+ hand:['HandLandmarker','hand_landmarker',{numHands:2,minHandDetectionConfidence:.43,minHandPresenceConfidence:.43,minTrackingConfidence:.45}],
  face:['FaceLandmarker','face_landmarker',{outputFaceBlendshapes:true}],
  pose:['PoseLandmarker','pose_landmarker_lite',{}]
  }[k]

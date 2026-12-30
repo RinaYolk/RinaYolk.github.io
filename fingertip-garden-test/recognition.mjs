@@ -41,7 +41,7 @@ export class Gestures{
  return blink*.57+closed*.43
  })
  const weakest=Math.min(...score),both=(score[0]+score[1])*.5
- const shut=weakest>.414&&both>.50
+ const shut=weakest>.385&&both>.475
  const open=Math.max(...score)<.365&&both<.30
  if(this.closed===null&&open)this.opened=true
  if(shut&&this.closed===null){
@@ -50,7 +50,7 @@ export class Gestures{
  if(this.closed!==null){
  const dt=t-this.closed
  if(open){
- if(!this.turned&&this.opened&&dt>=32&&dt<800&&(this.samples>=2||this.peak>.63)){
+ if(!this.turned&&this.opened&&dt>=32&&dt<800&&(this.samples>=2||this.peak>.585)){
  this.cast('rain',t,190,{...center,lids})
  }
  this.opened=true;this.closed=null;this.turned=false;this.send('eyes',0)
@@ -98,16 +98,16 @@ export class Gestures{
  let reach=across>.075||(across>-.075&&palm.length>=2&&palmX*sign>.23)
  let folded=elbow.v<.44||(elbow.y>-.1&&elbow.y<1.24&&elbow.y>wrist.y-.035&&sign*(wrist.x-elbow.x)>.105)
  let high=wrist.y>-.31&&wrist.y<.56&&across<.99
- let sure=wrist.v>.42||(wrist.v>.22&&elbow.v>.52&&palm.length>=2&&palmX*sign>.20)
+ let sure=wrist.v>.38||(wrist.v>.20&&elbow.v>.52&&palm.length>=2&&palmX*sign>.20)
  return {across,ok:reach&&folded&&high&&sure,low:wrist.y>.64}
  }
  const left=side(0,1),right=side(1,-1)
- const crossed=left.ok&&right.ok&&left.across+right.across>.33
+ const crossed=left.ok&&right.ok&&left.across+right.across>.295
  if(crossed){
  this.unfold=null
  if(this.holding===null||t-this.lastCross>315){this.holding=t;this.hugFrames=0}
  this.lastCross=t;this.hugFrames++
- if(t-this.holding>=350&&this.hugFrames>=3)this.edge(this.arms,'hug',true,t,4000,center)
+ if(t-this.holding>=300&&this.hugFrames>=3)this.edge(this.arms,'hug',true,t,4000,center)
  }else{
  if(t-this.lastCross>250){this.holding=null;this.hugFrames=0}
  if((l.visibility??1)<.42||(r.visibility??1)<.42)return
@@ -122,13 +122,14 @@ export class Gestures{
  }
  release(h){if(h.lock){this.send('up',h.id);h.lock=0}h.gone=true}
  stale(t){for(let h of this.hands)if(t-h.t>300)this.release(h)
+ if(this.fistHold&&t-this.fistHold.last>225)this.fistHold=null
  if(this.closed!==null&&t-this.lastFace>550)this.resetFace()}
  hand(raw,t,aspect=1){
  const d=(a,b)=>Math.hypot((a.x-b.x)*aspect,a.y-b.y)
  this.stale(t)
  if((this.arms.hug||this.hugFrames>=2)&&t-this.lastCross<360){
  for(const h of this.hands)this.release(h)
- this.duo=null;this.baseY=0;this.send('hands',[]);return
+ this.fistHold=null;this.duo=null;this.baseY=0;this.send('hands',[]);return
  }
  let used=new Set(),visible=[]
  for(let points of raw.slice(0,2)){
@@ -140,19 +141,25 @@ export class Gestures{
  this.hands=this.hands.filter(a=>a.id!==id);this.hands.push(h)
  }
  used.add(h.id)
- const p=h.p=points.map((u,i)=>({x:h.p[i].x*.34+u.x*.66,y:h.p[i].y*.34+u.y*.66}))
+ const p=h.p=points.map((u,i)=>({x:h.p[i].x*.24+u.x*.76,y:h.p[i].y*.24+u.y*.76}))
  const w=Math.max(.018,d(p[5],p[17])),tips=[8,12,16,20]
  const dist=tips.map(i=>d(p[i],p[4])/w),curl=tips.filter(i=>d(p[i],p[0])<d(p[i-2],p[0])*1.08).length
  const old=h.center??p[9],center=h.center=avg(p[9],p[0]),vel=(center.x-old.x)/Math.max(16,t-h.t)
- h.t=t;h.dist=dist;h.fist=curl===4
- if(h.fist){if(h.lock)this.send('up',h.id);h.lock=0;if(!h.wasFist)this.cast('fist',t,2400,center)}
+ h.t=t;h.dist=dist;h.palm=w;h.progress=0
+ // Require fingers to curl back towards the palm, not just meet the thumb.
+ const reach=tips.map(i=>d(p[i],p[0])/Math.max(.005,d(p[i-2],p[0])))
+ const tucked=tips.filter((i,j)=>reach[j]<1.075&&d(p[i],center)<w*1.14).length
+ h.fist=curl>=3&&tucked>=3&&Math.max(...reach)<1.20
+ h.confirmedFist=h.fist&&reach.filter(n=>n<1.025).length>=3&&w>.032
+ if(h.fist)h.reopenAt=t+190
+ if(h.fist){if(h.lock)this.send('up',h.id);h.lock=0;if(!h.wasFist&&raw.length===1&&!this.afterClear(t))this.cast('fist',t,1850,center)}
  else if(h.lock){
  const pt=p[tips[h.lock-1]]
- if(dist[h.lock-1]>.53){this.send('up',h.id);h.lock=0}
+ if(dist[h.lock-1]>.56){this.send('up',h.id);h.lock=0}
  else this.send('move',h.id,avg(pt,p[4]))
  }else{
  const near=Math.min(...dist)
- if(near<.32){
+ if(near<.38&&curl<3&&t>=(h.reopenAt??0)&&!this.afterClear(t)){
  h.lock=dist.indexOf(near)+1
  this.send('down',h.id,avg(p[tips[h.lock-1]],p[4]),h.lock-1)
  }
@@ -161,26 +168,30 @@ export class Gestures{
  const j=h.lock||1
  h.dust.push({x:p[4+j*4].x*innerWidth,y:p[4+j*4].y*innerHeight,t,j})
  h.wasFist=h.fist
- h.open=!h.lock&&curl===0&&Math.min(...dist)>.62
+ h.open=!h.lock&&!h.fist&&curl<=1&&Math.min(...dist)>.51
+ this.trackSweep(h,t,aspect)
  if(h.open){
  if(!h.openAt){h.openAt=t;if(!h.seen)h.icons=t+4000;h.seen=true}
  if(t-h.openAt>1000&&t-h.openAt<1400)h.icons=t+2800
- if(h.ready&&t-h.openAt>280){this.cast('bloom',t,4800,center);h.ready=false}
- if(Math.abs(vel)>.00062){
- if(vel*h.sign<0&&t-h.wave<850)this.cast('wave',t,3000,center)
+ if(this.afterClear(t))h.ready=false
+ if(h.ready&&t-h.openAt>230){this.cast('bloom',t,4800,center);h.ready=false}
+ if(raw.length===1&&Math.abs(vel)>.00044&&!this.afterClear(t)){
+ if(vel*h.sign<0&&t-h.wave<850)this.cast('wave',t,2000,center)
  h.sign=Math.sign(vel);h.wave=t
  }
  }else{h.openAt=0;if(h.fist)h.ready=true}
  visible.push(h)
  }
- if(visible.length===2&&visible.every(h=>!h.lock&&!h.fist)){
+ this.checkFists(visible,t,d)
+ if(visible.length===2&&!this.afterClear(t)&&visible.every(h=>!h.lock&&!h.fist)){
+ this.sweep(visible,t)
  const [a,b]=visible.map(h=>h.center),mid=avg(a,b),gap=d(a,b),prev=this.duo
  if(prev&&t-prev.t<380){
  if(gap<.19&&prev.gap>=.19){
  if((prev.gap-gap)/(t-prev.t)>.00085){this.cast('clap',t,2600,mid);this.noCup=t+1300}
  else this.cast('gather',t,3500,mid)
  }
- if(gap>.63&&prev.gap<=.63)this.cast('spread',t,5000,mid)
+ if(gap>.63&&prev.gap<=.63&&t-(this.last.gust??-Infinity)>370)this.cast('spread',t,5000,mid)
  }
  if(gap<.37&&Math.abs(a.y-b.y)<.17&&t>(this.noCup||0)){
  this.baseY=Math.max(this.baseY||0,mid.y)
@@ -189,5 +200,64 @@ export class Gestures{
  this.duo={gap,t}
  }else{this.duo=null;this.baseY=0}
  this.send('hands',visible)
+ }
+ afterClear(t){return this.cleared||t<(this.relaxUntil??0)}
+ checkFists(hands,t,d){
+ const pair=hands.length===2&&hands.every(h=>h.confirmedFist)
+ if(!pair){
+ this.fistHold=null
+ if(this.cleared&&hands.some(h=>h.open)){
+ this.cleared=false;this.relaxUntil=t+320
+ }
+ if(this.cleared&&t-this.clearedAt>1700&&hands.every(h=>!h.fist))this.cleared=false
+ return
+ }
+ hands.forEach(h=>h.ready=false)
+ if(this.cleared||this.afterClear(t)||t-this.lastCross<450)return
+ const [a,b]=hands
+ if(d(a.center,b.center)<.75*Math.max(a.palm,b.palm)){
+ this.fistHold=null;return
+ }
+ this.fistHold??={start:t,last:t,frames:0}
+ const hold=this.fistHold
+ hold.frames++;hold.last=t
+ const progress=Math.min(1,(t-hold.start)/500,hold.frames/4)
+ for(const h of hands)h.progress=progress
+ if(progress<1)return
+ this.cleared=true;this.clearedAt=t;this.fistHold=null
+ this.send('clear')
+ }
+ trackSweep(h,t,aspect){
+ // Include the fingertip arc so a small movement at the wrist also works.
+ if(!h.open||this.afterClear(t)){h.motion=[];h.sweep=null;return}
+ const tip=avg(h.p[8],h.p[16])
+ const x=h.center.x*.58+tip.x*.42,y=h.center.y*.58+tip.y*.42
+ const history=h.motion=(h.motion||[]).filter(v=>t-v.t<=225)
+ history.push({x,y,t})
+ h.sweep=null
+ if(history.length<2)return
+ const prev=history[0],dt=t-prev.t
+ if(dt<35)return
+ const dx=(x-prev.x)*aspect,dy=y-prev.y
+ const dist=Math.hypot(dx,dy),unit=clamp(h.palm,.07,.22)
+ if(dist<Math.max(.021,unit*.205)||dist/dt<.00015)return
+ h.sweep={dx,dy,strength:clamp(dist/unit*120/dt,.18,1)}
+ }
+ sweep(hands,t){
+ const [a,b]=[...hands].sort((a,b)=>a.center.x-b.center.x)
+ if(!a.sweep||!b.sweep||t-this.lastCross<420)return
+ const u=a.sweep,v=b.sweep
+ const vertical=Math.abs(u.dy)+Math.abs(v.dy)>(Math.abs(u.dx)+Math.abs(v.dx))*1.55
+ if(vertical&&b.center.x-a.center.x<.24)return
+ const dirs=vertical?[-1,1]:[Math.sign(u.dx),Math.sign(v.dx)]
+ if(dirs[0]>0&&dirs[1]<0&&b.center.x-a.center.x<.22)return
+ const signature=dirs.join('/')
+ const gap=signature===this.lastSweep?770:325
+ if(t-(this.last.gust??-Infinity)<=gap)return
+ this.lastSweep=signature
+ const strength=(u.strength+v.strength)*.5
+ const sources=[a,b].map((h,i)=>({...h.center,dir:dirs[i]||1}))
+ this.cast('gust',t,gap,{...avg(a.center,b.center),sources,strength})
+ a.motion=[];b.motion=[]
  }
 }

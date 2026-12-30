@@ -1,3 +1,4 @@
+import {bendAt,drawWind} from './wind.mjs'
 import {scores} from './sound.mjs'
 const {sin,cos,PI,abs,min,max,sqrt}=Math,T=PI*2
 export const clamp=(n,l=0,h=1)=>max(l,min(h,n))
@@ -6,7 +7,14 @@ const rand=x=>{let f=sin(x*173.37+3.9)*48135;return f-Math.floor(f)}
 const ivory='#fff6e6',gold='#f9dfa3',sage='#81bfc0',sky='#b5e9ff',rose='#f5c3bc',lilac='#d3c4ef'
 const winter=['#a7e8f7','#b6b9ff','#dab5f8','#e0ecff','#99ccd9']
 const colors=[...winter,'#75b6af','#98d8d1','#9ad2ce',ivory,'#cfacf8']
-let c,W,H,U,time,night,sway,bob,zoom,low
+let c,W,H,U,time,night,sway,bob,zoom,low,gusts=[]
+function breeze(x,y){
+ let v=0
+ for(let g of gusts)v+=bendAt(g,time,x,y)
+ return Math.tanh(v)*.49
+}
+function drift(p){return p.x*W+breeze(p.x,p.y)*min(122,H*.16)}
+
 
 function line(x,y,X,Y,col,w=1){c.beginPath();c.moveTo(x,y);c.lineTo(X,Y);stroke(col,w)}
 function stroke(col,w){c.strokeStyle=col;c.lineWidth=w;c.stroke()}
@@ -122,14 +130,14 @@ function shore(home,mirror,planted){
  for(let j=0;j<(phone?13:24);j++){
  const t=rand(i*40+j),h=H*(.046+.165*rand(6*j+4)),x=W*(t*.293-.045)
  c.save();c.globalAlpha*=.45
- c.translate(x,H+3);c.rotate((i?-.25:.29)+Math.sin(j*7)*.52+.05*sin(time*.00066+j));c.scale(.25,.8)
+ c.translate(x,H+3);c.rotate((i?-.25:.29)+Math.sin(j*7)*.52+.05*sin(time*.00066+j)+(i?-1:1)*breeze(i?1-x/W:x/W,.88));c.scale(.25,.8)
  leaf(0,0,0,h,'#82cad995')
  c.restore()
  }
  for(let [j,[u,v,z]] of sides[i].entries()){
  if(phone&&j>2)continue
  let s=rand(i*17+j*8+2),x=u*W,y=H*(phone?.78+(v-.59)*.55:v),r=z*U*(phone?.81:1)
- let wind=sin(time*.00072+7*s)*r*.22
+ let wind=sin(time*.00072+7*s)*r*.22+(i?-1:1)*breeze(i?1-u:u,y/H)*min(192,H-y)
  let col=winter[[1,0,2,1,0,2,1,0,1][i*5+j]]
  filament(x,y,H*1.04,-.055*W,r,col,s,wind)
  c.save();c.translate(x+wind,y)
@@ -144,11 +152,12 @@ function plant(e,age,boost,light){
  let r=U*e.size*zoom*(1+boost*.08+light*.13),s=e.seed
  let v=ease(age/720),path=e.trail||e.bud!=null
  let base=path?e.y*H+1:H*1.03
- let wind=(path?0:Math.min(240,base-e.y*H))*(.032*sin(time*.001+s*18)+sway*.45)*v
+ const push=breeze(e.x,e.y)
+ let wind=path?drift(e)-e.x*W:Math.min(240,base-e.y*H)*(.032*sin(time*.001+s*18)+sway*.45+push)*v
  let x=e.x*W,y=e.y*H+(1-v)*(path?0:Math.min(128,base-e.y*H))+bob*r
  const col=e.col||winter[e.kind]
  if(!path)filament(x,y,base,Math.sin(s*14)*Math.min(64,W*.047),Math.max(r,12),col,s,wind)
- c.save();c.translate(x+wind,y);c.rotate(s*.77-.36+sway*.48);c.scale(1,.72+.28*s)
+ c.save();c.translate(x+wind,y);c.rotate(s*.77-.36+sway*.48+push*.8);c.scale(1,.72+.28*s)
  if(age<570)glow(0,0,r*1.3,col,.58*(1-age/570))
  iris(r,e.kind,s,clamp(age/950),col,light+.36*night);c.restore()
 }
@@ -159,7 +168,7 @@ function botanical(e,age,boost,light){
  if(growth<=0)return
  let r=U*size*zoom*(1+boost*.14+light*.1),height=(k===9?1.35:2.6+3*s)*r
  if(e.small)height*=.58
- let dx=sin(18*s)*height*.23,wind=(sin(time*.0013+12*s)*.047+sway)*height
+ let dx=sin(18*s)*height*.23,wind=(sin(time*.0013+12*s)*.047+sway+breeze(x,y))*height
  let X=x*W+wind*growth,Y=y*H+height*(1-growth)+bob*r
  let baseX=x*W+dx,baseY=y*H+height
  let bend=((s>.5)?1:-1)*height*.22
@@ -175,7 +184,7 @@ function botanical(e,age,boost,light){
  }
  }
  if(light||night>.05||f)glow(0,0,r*2.55,night>.5?'#b6dcff':gold,.21*night+.52*light+(f?.24:0))
- c.rotate(-.32+s*.64+sway*.5)
+ c.rotate(-.32+s*.64+sway*.5+breeze(x,y)*.55)
  if(k===6){
  for(let i=-3;i<=3;i++)leaf(u,v,i*.23,v*(1-abs(i)*.12),i%2?sage:'#8faf72')
  }else if(k===5||k===7){
@@ -222,10 +231,10 @@ function wing(x,y,r,s,bee=false){
 function trail(e){
  let p=e.points
  if(p.length<2)return
- c.beginPath();c.moveTo(p[0].x*W,p[0].y*H)
+ c.beginPath();c.moveTo(drift(p[0]),p[0].y*H)
  for(let i=1;i<p.length&&p[i].t<=time;i++){
  let a=p[i-1],b=p[i]
- c.quadraticCurveTo(W*a.x,H*a.y,(a.x+b.x)*W/2,(a.y+b.y)*H/2)
+ c.quadraticCurveTo(drift(a),H*a.y,(drift(a)+drift(b))/2,(a.y+b.y)*H/2)
  }
  if(e.brush===3){stroke('#ffe9a555',.85);return}
  if(e.brush===2)return
@@ -233,7 +242,7 @@ function trail(e){
  if(e.brush!==1)return
  for(let i=2;i<p.length&&p[i].t<=time;i+=6){
  let a=p[i-1],b=p[i]
- leaf(b.x*W,b.y*H,Math.atan2((b.y-a.y)*H,(b.x-a.x)*W)+(i%2?.58:2.52),U*(12+rand(i+e.seed)*20)*ease((time-b.t)/400),i%2?'#bdd597':'#8fc5a4')
+ leaf(drift(b),b.y*H,Math.atan2((b.y-a.y)*H,(b.x-a.x)*W)+(i%2?.58:2.52),U*(12+rand(i+e.seed)*20)*ease((time-b.t)/400),i%2?'#bdd597':'#8fc5a4')
  }
 }
 export function buds(index){
@@ -248,7 +257,7 @@ function drawBuds(index,opened){
  while(opened.has(next))next++
  for(let {x,y,i} of buds(index)){
  if(opened.has(i))continue
- c.save();c.translate(x*W,y*H);c.scale(U,U);c.rotate(sin(i)*.3)
+ c.save();c.translate(x*W+27*U*breeze(x,y),y*H);c.scale(U,U);c.rotate(sin(i)*.3+breeze(x,y))
  line(0,0,2,26,sage,1.2);leaf(2,19,1,13);leaf(0,6,-.5,13);leaf(0,6,.5,13)
  if(i===next){glow(0,0,39+sin(time*.003)*5,gold,.75);star(0,-23,6)}
  dot(0,-3,i===next?8:6,i===next?ivory:'#d3c3a7',10)
@@ -350,6 +359,16 @@ function drawHands(hands,now){
  for(let h of hands){
  let p=h.p.map(v=>[v.x*W,v.y*H])
  c.save();c.globalAlpha=clamp(1-(now-h.t-100)/250)
+ if(h.fist){
+ const x=h.center.x*W,y=h.center.y*H,r=clamp(h.palm*H*.67,23,74)
+ glow(x,y,r*1.4,sky,.26)
+ if(h.progress){
+ c.beginPath();c.arc(x,y,r,0,T);stroke('#d5faff44',1.5)
+ c.beginPath();c.arc(x,y,r,-PI/2,T*h.progress-PI/2);stroke(ivory,2.35)
+ star(x+sin(T*h.progress)*r,y-cos(T*h.progress)*r,4,ivory)
+ }
+ c.restore();continue
+ }
  let outline=[0,1,2,3,4,3,5,6,7,8,7,6,9,10,11,12,11,10,13,14,15,16,15,14,17,18,19,20,19,18,17,0]
  c.beginPath()
  for(let j=1;j<outline.length;j++){
@@ -383,6 +402,7 @@ export function draw(canvas,state){
  c=canvas.getContext('2d');time=clock;low=slow
  c.setTransform(canvas.width/W,0,0,canvas.height/H,0,0);c.clearRect(0,0,W,H);c.lineCap='round';c.lineJoin='round'
  if(hidden)return
+ gusts=[]
  let plants=[],trails=[],effects=[],boost=0,wind=0,echo=[],opened=new Set(),body=null,fade=0
  night=mode===1||mode===3?1:0
  for(let e of events){
@@ -395,6 +415,7 @@ export function draw(canvas,state){
  if(e.type==='echo'&&a<1600)echo.push(e)
  if(e.type==='fist'&&a<2300)fade=sin(a/2300*PI)
  if(['bloom','smile'].includes(e.type)&&a<3600)boost=max(boost,sin(a/3600*PI))
+ if(e.type==='gust'&&a<3300)gusts.push(e)
  if(e.type==='wave'&&a<3700)wind=.29*sin(a*.003)*sin(a/3700*PI)
  if(e.type==='star'||a<10000&&!['plant','path','note','pose','text','chord'].includes(e.type))effects.push(e)
  }
@@ -424,5 +445,6 @@ export function draw(canvas,state){
  plant(e,a+boost*550,boost,light)
  }
  for(let e of effects)fx(e,time-e.t,plants,state)
+ for(let g of gusts)drawWind(c,g,time,W,H,U,low)
  drawHands(hands,now)
 }
