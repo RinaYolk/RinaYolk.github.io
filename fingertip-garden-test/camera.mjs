@@ -1,7 +1,11 @@
 import {Gestures} from './recognition.mjs'
 const video=document.querySelector('#mirror')
 export const config={face:false,pose:false,mirror:false,two:true}
-let workers=[],stream,gen=0,tracker,callback,timeout
+let workers=[],stream,gen=0,tracker,callback,timeout,listening=false
+export function setListening(on){
+ listening=!!on
+ tracker?.setListening(listening)
+}
 function dispose(){
  clearTimeout(timeout)
  workers.forEach(lane=>lane.worker.terminate());workers=[]
@@ -36,6 +40,7 @@ export function configure(){
  if(!stream)return
  dispose()
  tracker=new Gestures(callback)
+ tracker.setListening(listening)
  callback('tip','正在准备本机识别，仍可用鼠标或触屏。')
  // Give short blinks their own stream of fresh frames, independent of the heavier pose task.
  startLane(config.pose?['hand','pose']:['hand'])
@@ -51,7 +56,7 @@ function startLane(targets){
  if(!workers.includes(lane))return
  if(data.loaded){
  ready.add(data.loaded)
- if(data.loaded==='hand')callback('tip','试着让拇指与食指轻轻相碰。')
+ if(data.loaded==='hand')callback('tip','试着把右手放在下方的微光里。')
  return
  }
  lane.busy=false
@@ -65,7 +70,7 @@ function startLane(targets){
  const k=Math.max(innerWidth/vw,innerHeight/vh)
  const ps=data.points.map(hand=>hand.map(({x,y,visibility})=>({x:.5+(.5-x)*vw*k/innerWidth,y:.5+(y-.5)*vh*k/innerHeight,visibility})))
  const t=data.t,aspect=innerWidth/innerHeight
- if(data.k==='hand')tracker.hand(config.two?ps:ps.slice(0,1),t,aspect)
+ if(data.k==='hand')tracker.hand(ps,t,aspect,data.sides,!config.two)
  if(data.k==='face'&&config.face)tracker.face(ps[0],data.blend,t,aspect)
  if(data.k==='pose'&&config.pose)tracker.body(ps[0],t,aspect)
  }

@@ -26,7 +26,9 @@ onmessage=async({data})=>{
  if(!frame){try{await configure(data)}catch(err){postMessage({error:'hand',detail:String(err),rev})}return}
  try{
  const r=tasks[k]?.detectForVideo(frame,t)
- postMessage({k,t,rev,points:r?.landmarks??r?.faceLandmarks??[],blend:r?.faceBlendshapes?.[0]?.categories??[]})
+ // This task labels our raw camera frames by anatomical side. Mirror only the coordinates.
+ const sides=r?.handedness?.map(([v])=>({id:v?.categoryName==='Right'?'R':'L',score:v?.score||0}))
+ postMessage({k,t,rev,sides,points:r?.landmarks??r?.faceLandmarks??[],blend:r?.faceBlendshapes?.[0]?.categories??[]})
  }catch(err){postMessage({error:k,rev,detail:String(err)})}
  finally{frame.close()}
 }

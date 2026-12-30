@@ -20,7 +20,7 @@ export function choose(n,prev=0){
 const pitches={g:[48,53,57,60,65,69,72],p:[45,48,51,54,57,60,63,66,69,72,75],h:[48,55,59,69,72],f:[60,72,84],b:[79,84,91,96],m:[72,79,83],c:[36,47,57,60],d:[60]}
 const level={p:.54,h:.48,f:.27,b:.16,m:.38,c:.23,d:.35,g:.48}
 const cache=new Map(),active=new Map()
-let ctx,output,wet,air,echo,wind,epoch=0
+let ctx,output,wet,air,echo,backing,wind,epoch=0
 export const prefs={volume:65,ambient:true,drum:true,reply:true,words:true,visual:true}
 let rush=0
 export function breeze(amount){
@@ -36,6 +36,10 @@ export function hush(v=1){
  if(ctx){wind=.064*v;adjust();wet.gain.setTargetAtTime(v,ctx.currentTime,.33)}
 }
 export function fadeReply(){if(ctx)echo.gain.setTargetAtTime(0,ctx.currentTime,.13)}
+// Keep recorded dynamics on a separate bus, independent of live duets and master mute.
+export function expression(value=1){
+ if(ctx)backing.gain.setTargetAtTime(Math.max(0,Math.min(1,value)),ctx.currentTime,.05)
+}
 function load(name){
  if(!cache.has(name))cache.set(name,fetch('audio/'+name+'.mp3').then(r=>{if(!r.ok)throw Error(name);return r.arrayBuffer()}).then(b=>ctx.decodeAudioData(b)).catch(()=>{cache.delete(name);return null}))
  return cache.get(name)
@@ -47,6 +51,7 @@ export function start(){
  air.gain.value=0;output.gain.value=prefs.volume/100
  const comp=ctx.createDynamicsCompressor()
  comp.threshold.value=-18;comp.ratio.value=5;comp.attack.value=.005;comp.release.value=.32
+ backing=ctx.createGain();backing.connect(wet)
  wet.connect(output);echo.connect(wet);air.connect(output);output.connect(comp).connect(ctx.destination)
  const noise=ctx.createBuffer(1,ctx.sampleRate*4,ctx.sampleRate),data=noise.getChannelData(0)
  let x=0
@@ -59,7 +64,7 @@ export function start(){
  for(let name of ['p60_5','p72_5','p48_5','g60','h59','f72','b79','m72','c47','d60'])load(name)
  for(let [i,keys] of Object.entries(pitches))for(let k of keys){load(i+k+(i==='p'?'_5':''));if(i==='p'&&k>=57)load(i+k+'_8')}
 }
-export async function play(e,offset=0){
+export async function play(e,offset=0,recorded=false){
  if(!ctx||(!prefs.drum&&e.i==='d'))return
  let {i,n,v,d,id,pan}=e,j=i,token=epoch
  let root=pitches[j].reduce((a,b)=>Math.abs(b-n)<Math.abs(a-n)?b:a)
@@ -71,8 +76,8 @@ export async function play(e,offset=0){
  let src=ctx.createBufferSource(),env=ctx.createGain(),pos=ctx.createStereoPanner()
  pos.pan.value=pan||0
  src.buffer=buf;src.playbackRate.value=rate
- let dest=e.reply?echo:wet
- if(e.reply)echo.gain.setTargetAtTime(1,t,.03)
+ let dest=recorded?backing:e.reply?echo:wet
+ if(e.reply&&!recorded)echo.gain.setTargetAtTime(1,t,.03)
  let tone=ctx.createBiquadFilter();tone.frequency.value=({g:1650,b:3700,m:4600,d:1600}[i]||7400)
  src.connect(tone).connect(env).connect(pos).connect(dest)
  const peak=v*level[i],attack=Math.min(len*.28,i==='c'?.35:i==='f'?.105:.009)
@@ -88,6 +93,6 @@ export function release(id,f=.38){
  a.env.gain.cancelScheduledValues(t);a.env.gain.setTargetAtTime(0,t,f*.24)
  a.src.stop(t+f);active.delete(id)
 }
-export function silence(){epoch++;rush=0;for(let id of active.keys())release(id,.055);hush()}
+export function silence(){epoch++;rush=0;for(let id of active.keys())release(id,.055);hush();expression()}
 export function pause(paused){if(ctx)paused?ctx.suspend():ctx.resume()}
 export function stop(){rush=0;if(ctx){epoch++;active.clear();ctx.close();ctx=null}}

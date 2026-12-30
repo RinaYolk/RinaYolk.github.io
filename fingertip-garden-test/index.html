@@ -2,7 +2,7 @@
 <html lang="zh-CN"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#111d36"><title>指尖星园 · Fingertip Garden</title>
-<link rel="icon" href="seed.svg"><link rel="stylesheet" href="garden.css">
+<link rel="icon" href="seed.svg"><link rel="stylesheet" href="garden.css?v=13">
 <link rel="preload" href="title.ttf" as="font" type="font/ttf" crossorigin>
 </head><body>
 <canvas id="pool" aria-hidden="true"></canvas>
@@ -11,7 +11,7 @@
 <main id="home">
 <div class="upper"><button data-a="sound" title="声音设置"></button><button data-a="full" title="全屏"></button></div>
 <div class="intro">
-<div id="emblem"><img alt="" src="seed.svg"></div>
+<div id="emblem"><canvas width="480" height="410" aria-label="星芽，捧着一颗星星的嫩叶精灵"></canvas></div>
 <h1>指尖星园</h1>
 <div class="english"><i></i>Fingertip Garden<i></i></div>
 <p>让每一种情绪，都有生长的空间。</p>
@@ -20,15 +20,19 @@
 </div></main>
 <section id="play" hidden>
 <header><button title="离开" data-a="exit"></button><button data-a="songs" id="song">自由花园</button>
-<span></span><button data-a="night" title="切换昼夜"></button><button data-a="sound" title="声音设置"></button><button data-a="camera" title="摄像头模式"></button><button data-a="guide">魔法图鉴</button></header>
+<span></span><button data-a="scene" title="更换背景"></button><button data-a="night" title="切换昼夜"></button><button data-a="sound" title="声音设置"></button><button data-a="camera" title="摄像头模式"></button><button data-a="guide">魔法图鉴</button></header>
 <div class="side"><button data-a="undo" title="撤销"></button><button data-a="replay" title="回放"></button><button data-a="save" title="保存种子"></button><button data-a="more" title="更多操作"></button></div>
 <div id="tools"></div>
+<button id="sprite" aria-label="跟星芽聆听花园" data-a="hear" hidden></button>
+<button id="skip" data-a="skip">跳过引导</button>
+<div id="listenBar" hidden><button data-a="whole">听整座花园</button><button data-a="back">继续创作</button></div>
+<div id="instruction" role="status"></div>
 <button id="restore" data-a="restore" hidden>已清空画布　撤销</button>
 <button class="collect" data-a="harvest">收获花朵</button>
 <button data-a="hide" title="隐藏或显示界面"></button>
 <button id="stopCam" data-a="stop" hidden>关闭摄像头</button>
-<div id="player" hidden><button data-a="pause">暂停</button><progress value="0" max="1"></progress><button data-a="end">退出回放</button></div>
+<div id="player" hidden><button data-a="pause">暂停</button><button data-a="join" hidden>合奏</button><progress value="0" max="1"></progress><button data-a="scene" title="更换背景"></button><button data-a="end">退出回放</button></div>
 </section>
 <div role="status" id="tip"></div>
 <dialog aria-labelledby="heading"><div id="sheet"></div></dialog>
-<script type="module" src="app.mjs"></script></body></html>
+<script type="module" src="app.mjs?v=13"></script></body></html>
